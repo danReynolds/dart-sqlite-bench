@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="1238" viewBox="0 0 880 1238">
+<style>text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0f172a; }.title { font-size: 18px; font-weight: 700; }.subtitle { font-size: 12px; fill: #475569; }.wlabel { font-size: 12px; font-weight: 600; }.vlabel { font-size: 11px; fill: #334155; }.legend { font-size: 11px; font-weight: 600; }</style>
+<rect width="100%" height="100%" fill="#ffffff" rx="8"/>
+<text x="24" y="30" class="title">dart-sqlite-bench — Median Latency &amp; UI Stall (ms, lower is better)</text>
+<text x="24" y="48" class="subtitle">AOT compiled, fresh process per repeat, interleaved order, identical WAL PRAGMAs</text>
+<rect x="24" y="56" width="10" height="10" rx="2" fill="#64748b"/>
+<text x="39" y="65" class="legend">sqlite3</text>
+<rect x="144" y="56" width="10" height="10" rx="2" fill="#f59e0b"/>
+<text x="159" y="65" class="legend">sqflite_ffi</text>
+<rect x="264" y="56" width="10" height="10" rx="2" fill="#3b82f6"/>
+<text x="279" y="65" class="legend">drift</text>
+<rect x="384" y="56" width="10" height="10" rx="2" fill="#a855f7"/>
+<text x="399" y="65" class="legend">sqlite_async</text>
+<rect x="504" y="56" width="10" height="10" rx="2" fill="#10b981"/>
+<text x="519" y="65" class="legend">resqlite</text>
+<text x="24" y="88" class="wlabel">Point Select (1k PK lookups)</text>
+<rect x="220" y="74" width="46.5" height="16" rx="3" fill="#64748b"/>
+<text x="272.5" y="86" class="vlabel">sqlite3: 2.46 ms</text>
+<rect x="220" y="94" width="547.7" height="16" rx="3" fill="#f59e0b"/>
+<text x="773.7" y="106" class="vlabel">sqflite_ffi: 28.99 ms</text>
+<rect x="220" y="114" width="550.0" height="16" rx="3" fill="#3b82f6"/>
+<text x="776.0" y="126" class="vlabel">drift: 29.11 ms</text>
+<rect x="220" y="134" width="539.7" height="16" rx="3" fill="#a855f7"/>
+<text x="765.7" y="146" class="vlabel">sqlite_async: 28.56 ms</text>
+<rect x="220" y="154" width="159.3" height="16" rx="3" fill="#10b981"/>
+<text x="385.3" y="166" class="vlabel">resqlite: 8.43 ms</text>
+<text x="24" y="214" class="wlabel">Indexed Range Scan (200 × 100 rows)</text>
+<rect x="220" y="200" width="311.1" height="16" rx="3" fill="#64748b"/>
+<text x="537.1" y="212" class="vlabel">sqlite3: 12.56 ms</text>
+<rect x="220" y="220" width="515.2" height="16" rx="3" fill="#f59e0b"/>
+<text x="741.2" y="232" class="vlabel">sqflite_ffi: 20.81 ms</text>
+<rect x="220" y="240" width="550.0" height="16" rx="3" fill="#3b82f6"/>
+<text x="776.0" y="252" class="vlabel">drift: 22.21 ms</text>
+<rect x="220" y="260" width="473.6" height="16" rx="3" fill="#a855f7"/>
+<text x="699.6" y="272" class="vlabel">sqlite_async: 19.13 ms</text>
+<rect x="220" y="280" width="185.5" height="16" rx="3" fill="#10b981"/>
+<text x="411.5" y="292" class="vlabel">resqlite: 7.49 ms</text>
+<text x="24" y="340" class="wlabel">Batch Insert (10k rows)</text>
+<rect x="220" y="326" width="104.7" height="16" rx="3" fill="#64748b"/>
+<text x="330.7" y="338" class="vlabel">sqlite3: 5.76 ms</text>
+<rect x="220" y="346" width="550.0" height="16" rx="3" fill="#f59e0b"/>
+<text x="776.0" y="358" class="vlabel">sqflite_ffi: 30.25 ms</text>
+<rect x="220" y="366" width="139.1" height="16" rx="3" fill="#3b82f6"/>
+<text x="365.1" y="378" class="vlabel">drift: 7.65 ms</text>
+<rect x="220" y="386" width="142.5" height="16" rx="3" fill="#a855f7"/>
+<text x="368.5" y="398" class="vlabel">sqlite_async: 7.84 ms</text>
+<rect x="220" y="406" width="121.8" height="16" rx="3" fill="#10b981"/>
+<text x="347.8" y="418" class="vlabel">resqlite: 6.70 ms</text>
+<text x="24" y="466" class="wlabel">Individual Writes (200 commits)</text>
+<rect x="220" y="452" width="213.9" height="16" rx="3" fill="#64748b"/>
+<text x="439.9" y="464" class="vlabel">sqlite3: 3.28 ms</text>
+<rect x="220" y="472" width="544.7" height="16" rx="3" fill="#f59e0b"/>
+<text x="770.7" y="484" class="vlabel">sqflite_ffi: 8.35 ms</text>
+<rect x="220" y="492" width="519.2" height="16" rx="3" fill="#3b82f6"/>
+<text x="745.2" y="504" class="vlabel">drift: 7.96 ms</text>
+<rect x="220" y="512" width="550.0" height="16" rx="3" fill="#a855f7"/>
+<text x="776.0" y="524" class="vlabel">sqlite_async: 8.43 ms</text>
+<rect x="220" y="532" width="320.2" height="16" rx="3" fill="#10b981"/>
+<text x="546.2" y="544" class="vlabel">resqlite: 4.91 ms</text>
+<text x="24" y="592" class="wlabel">Concurrent Reads (4 × 250 lookups)</text>
+<rect x="220" y="578" width="63.7" height="16" rx="3" fill="#64748b"/>
+<text x="289.7" y="590" class="vlabel">sqlite3: 2.49 ms</text>
+<rect x="220" y="598" width="550.0" height="16" rx="3" fill="#f59e0b"/>
+<text x="776.0" y="610" class="vlabel">sqflite_ffi: 21.48 ms</text>
+<rect x="220" y="618" width="356.1" height="16" rx="3" fill="#3b82f6"/>
+<text x="582.1" y="630" class="vlabel">drift: 13.91 ms</text>
+<rect x="220" y="638" width="453.1" height="16" rx="3" fill="#a855f7"/>
+<text x="679.1" y="650" class="vlabel">sqlite_async: 17.70 ms</text>
+<rect x="220" y="658" width="234.8" height="16" rx="3" fill="#10b981"/>
+<text x="460.8" y="670" class="vlabel">resqlite: 9.17 ms</text>
+<text x="24" y="718" class="wlabel">Mixed Read/Write (80/20, 500 ops)</text>
+<rect x="220" y="704" width="136.3" height="16" rx="3" fill="#64748b"/>
+<text x="362.3" y="716" class="vlabel">sqlite3: 4.61 ms</text>
+<rect x="220" y="724" width="494.2" height="16" rx="3" fill="#f59e0b"/>
+<text x="720.2" y="736" class="vlabel">sqflite_ffi: 16.72 ms</text>
+<rect x="220" y="744" width="472.8" height="16" rx="3" fill="#3b82f6"/>
+<text x="698.8" y="756" class="vlabel">drift: 16.00 ms</text>
+<rect x="220" y="764" width="550.0" height="16" rx="3" fill="#a855f7"/>
+<text x="776.0" y="776" class="vlabel">sqlite_async: 18.61 ms</text>
+<rect x="220" y="784" width="278.1" height="16" rx="3" fill="#10b981"/>
+<text x="504.1" y="796" class="vlabel">resqlite: 9.41 ms</text>
+<text x="24" y="844" class="wlabel">Large Payload Scan (10 × 1 MB)</text>
+<rect x="220" y="830" width="446.1" height="16" rx="3" fill="#64748b"/>
+<text x="672.1" y="842" class="vlabel">sqlite3: 9.86 ms</text>
+<rect x="220" y="850" width="508.5" height="16" rx="3" fill="#f59e0b"/>
+<text x="734.5" y="862" class="vlabel">sqflite_ffi: 11.23 ms</text>
+<rect x="220" y="870" width="550.0" height="16" rx="3" fill="#3b82f6"/>
+<text x="776.0" y="882" class="vlabel">drift: 12.15 ms</text>
+<rect x="220" y="890" width="530.3" height="16" rx="3" fill="#a855f7"/>
+<text x="756.3" y="902" class="vlabel">sqlite_async: 11.72 ms</text>
+<rect x="220" y="910" width="108.8" height="16" rx="3" fill="#10b981"/>
+<text x="334.8" y="922" class="vlabel">resqlite: 2.40 ms</text>
+<text x="24" y="970" class="wlabel">Reactive Fanout (50 streams × 50 writes)</text>
+<text x="220" y="968" class="vlabel">sqlite3: N/A</text>
+<text x="220" y="988" class="vlabel">sqflite_ffi: N/A</text>
+<rect x="220" y="996" width="489.6" height="16" rx="3" fill="#3b82f6"/>
+<text x="715.6" y="1008" class="vlabel">drift: 34.63 ms</text>
+<rect x="220" y="1016" width="550.0" height="16" rx="3" fill="#a855f7"/>
+<text x="776.0" y="1028" class="vlabel">sqlite_async: 38.90 ms</text>
+<rect x="220" y="1036" width="274.0" height="16" rx="3" fill="#10b981"/>
+<text x="500.0" y="1048" class="vlabel">resqlite: 19.38 ms</text>
+<text x="24" y="1096" class="wlabel">UI-Thread Max Stall (5 × 25k-row scan)</text>
+<rect x="220" y="1082" width="550.0" height="16" rx="3" fill="#64748b"/>
+<text x="776.0" y="1094" class="vlabel">sqlite3: 15.18 ms</text>
+<rect x="220" y="1102" width="289.5" height="16" rx="3" fill="#f59e0b"/>
+<text x="515.5" y="1114" class="vlabel">sqflite_ffi: 7.99 ms</text>
+<rect x="220" y="1122" width="488.1" height="16" rx="3" fill="#3b82f6"/>
+<text x="714.1" y="1134" class="vlabel">drift: 13.47 ms</text>
+<rect x="220" y="1142" width="335.1" height="16" rx="3" fill="#a855f7"/>
+<text x="561.1" y="1154" class="vlabel">sqlite_async: 9.24 ms</text>
+<rect x="220" y="1162" width="84.3" height="16" rx="3" fill="#10b981"/>
+<text x="310.3" y="1174" class="vlabel">resqlite: 2.33 ms</text>
+</svg>

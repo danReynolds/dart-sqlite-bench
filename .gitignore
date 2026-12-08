@@ -1,0 +1,10 @@
+.dart_tool/
+.packages
+build/
+pubspec_overrides.yaml
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.tlt-region
+.DS_Store
