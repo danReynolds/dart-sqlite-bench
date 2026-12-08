@@ -340,6 +340,28 @@ Future<void> _runTraceliteProfilePass({
   final tempRoot = Directory.systemTemp.createTempSync('dart-sqlite-profile-');
   try {
     final workerExe = await _buildAotWorker();
+    // Copy the AOT bundle into tempRoot and swap its bundled libsqlite3 with
+    // tracelite's shim so timed builds remain 100% untouched.
+    final origBundle = Directory(p.dirname(p.dirname(workerExe)));
+    final profileBundle = Directory(p.join(tempRoot.path, 'profile_bundle'));
+    _copyDirectorySync(origBundle, profileBundle);
+    final bundledSqliteName = Platform.isMacOS
+        ? 'libsqlite3.dylib'
+        : Platform.isLinux
+            ? 'libsqlite3.so'
+            : 'sqlite3.dll';
+    final bundledSqlite = File(
+      p.join(profileBundle.path, 'lib', bundledSqliteName),
+    );
+    if (bundledSqlite.existsSync()) {
+      File(shimPath).copySync(bundledSqlite.path);
+    }
+    final profileExe = p.join(
+      profileBundle.path,
+      'bin',
+      p.basename(workerExe),
+    );
+
     for (final w in workloads) {
       for (final id in adapterIds) {
         final regionPath = p.join(tempRoot.path, '${w.id}_$id.tlt-region');
@@ -347,7 +369,6 @@ Future<void> _runTraceliteProfilePass({
         final create = await Process.run(
           Platform.resolvedExecutable,
           [
-            'run',
             'bin/tracelite.dart',
             'create-region',
             '--out=$regionPath',
@@ -362,11 +383,9 @@ Future<void> _runTraceliteProfilePass({
         final env = <String, String>{
           'TRACELITE_REGION': regionPath,
           'TRACELITE_SHIM_DETAIL': 'coarse',
-          if (Platform.isMacOS) 'DYLD_INSERT_LIBRARIES': shimPath,
-          if (Platform.isLinux) 'LD_PRELOAD': shimPath,
         };
         await Process.run(
-          workerExe,
+          profileExe,
           [
             '--adapter=$id',
             '--workload=${w.id}',
@@ -377,7 +396,7 @@ Future<void> _runTraceliteProfilePass({
         );
         final report = await Process.run(
           Platform.resolvedExecutable,
-          ['run', 'bin/tracelite.dart', 'report', regionPath],
+          ['bin/tracelite.dart', 'report', regionPath],
           workingDirectory: root,
         );
         final outFile = File(p.join(outDir.path, 'profile_${w.id}_$id.md'));
@@ -390,6 +409,18 @@ Future<void> _runTraceliteProfilePass({
     try {
       tempRoot.deleteSync(recursive: true);
     } catch (_) {}
+  }
+}
+
+void _copyDirectorySync(Directory source, Directory destination) {
+  destination.createSync(recursive: true);
+  for (final entity in source.listSync(recursive: false)) {
+    final targetPath = p.join(destination.path, p.basename(entity.path));
+    if (entity is Directory) {
+      _copyDirectorySync(entity, Directory(targetPath));
+    } else if (entity is File) {
+      entity.copySync(targetPath);
+    }
   }
 }
 
