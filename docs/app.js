@@ -9,6 +9,9 @@ const LIB_META = {
     web: 'Yes (WASM)',
     adapterFile: 'sqlite3_adapter.dart',
     pubUrl: 'https://pub.dev/packages/sqlite3',
+    pipe: 'Main Isolate → FFI → C SQLite',
+    archBlurb: 'Zero isolate hops or message serialization. Every call runs directly on the caller thread.',
+    archTradeoff: 'Fastest micro-queries · Blocks UI on heavy scans',
   },
   sqflite_ffi: {
     colorVar: 'var(--c-sqflite_ffi)',
@@ -18,6 +21,9 @@ const LIB_META = {
     web: 'Sibling pkg',
     adapterFile: 'sqflite_ffi_adapter.dart',
     pubUrl: 'https://pub.dev/packages/sqflite_common_ffi',
+    pipe: 'Main ⇄ 1 Dart Isolate → Map rows',
+    archBlurb: 'Classic sqflite API backed by a single worker isolate; every query returns List<Map> values.',
+    archTradeoff: 'Familiar API · Single queue + map codec cost',
   },
   drift: {
     colorVar: 'var(--c-drift)',
@@ -27,6 +33,9 @@ const LIB_META = {
     web: 'Yes (WASM)',
     adapterFile: 'drift_adapter.dart',
     pubUrl: 'https://pub.dev/packages/drift',
+    pipe: 'Main ⇄ Bg Isolate + Stream Engine',
+    archBlurb: 'Typed Dart SQL/ORM with background isolate execution, migrations, and table-scoped watch streams.',
+    archTradeoff: 'Best ORM + Web/WASM · Isolate serialization tax',
   },
   sqlite_async: {
     colorVar: 'var(--c-sqlite_async)',
@@ -36,6 +45,9 @@ const LIB_META = {
     web: 'Yes (WASM)',
     adapterFile: 'sqlite_async_adapter.dart',
     pubUrl: 'https://pub.dev/packages/sqlite_async',
+    pipe: 'Main ⇄ Dart Pool (1W + N Readers)',
+    archBlurb: 'Pure-Dart WAL isolate pool separating concurrent readers from a serialized writer, plus watch().',
+    archTradeoff: 'Raw SQL + Web/WASM · Dart SendPort copies',
   },
   resqlite: {
     colorVar: 'var(--c-resqlite)',
@@ -45,6 +57,57 @@ const LIB_META = {
     web: 'Native only',
     adapterFile: 'resqlite_adapter.dart',
     pubUrl: 'https://pub.dev/packages/resqlite',
+    pipe: 'Main ⇄ Native C Pool + Flat Buffer',
+    archBlurb: 'Native C reader/writer thread pool returning packed zero-copy flat buffers with SQLite3MC built in.',
+    archTradeoff: 'Fastest async + lowest jank · Native only (no Web)',
+  },
+};
+
+const WORKLOAD_NOTES = {
+  point_select_pk: {
+    scenario: '1,000 sequential primary-key lookups — like hydrating individual detail cards or user profiles one by one.',
+    physics: 'Sync sqlite3 calls C in nanoseconds with zero isolate hops. Dart isolate pools pay ~20–25 µs per SendPort round-trip; resqlite\'s native C worker cuts that async hop cost by ~3.4×.',
+    takeaway: 'Never blame SQLite for N+1 loops: batching into a single IN (...) query matters more than library choice on tiny lookups.',
+  },
+  range_scan_100: {
+    scenario: '200 indexed range scans returning 100 rows each (20,000 rows total) — like scrolling feeds, chat histories, or inbox lists.',
+    physics: 'Once a query returns 100+ rows, stepping row-by-row across Dart FFI and allocating Dart Maps becomes the bottleneck. Stepping in C into a packed flat buffer beats even synchronous sqlite3.',
+    takeaway: 'List screens benefit more from compact row marshaling than from avoiding async boundaries.',
+  },
+  batch_insert_10k: {
+    scenario: 'Bulk inserting 10,000 rows inside a single transaction — like initial sync, onboarding seed data, or offline cache hydration.',
+    physics: 'Prepared statement reuse inside one WAL transaction keeps C-side SQLite screaming fast (~5.8–7.8 ms). Libraries that serialize every individual row through Map/JSON codecs pay a steep penalty.',
+    takeaway: 'Always wrap bulk writes in a single transaction with prepared/batched statements.',
+  },
+  tx_single_inserts: {
+    scenario: '200 separate write transactions (1 insert + commit each) — like saving individual user actions, taps, or audit events.',
+    physics: 'With WAL + synchronous=NORMAL, commits stay fast, so the gap directly reflects per-transaction round-trip coordination between the main isolate and the writer connection.',
+    takeaway: 'Coalesce rapid user edits into debounced transactions when possible.',
+  },
+  concurrent_reads_4x: {
+    scenario: '4 simultaneous readers each firing 250 lookups (1,000 total) — like dashboard widgets fetching independent slices on screen load.',
+    physics: 'Sync sqlite3 finishes fast because 2.5 ms of sequential C calls beats parallel isolate scheduling overhead on micro-queries. Among async libraries, lower per-call dispatch overhead dominates.',
+    takeaway: 'Reader pools shine when queries are medium-to-heavy or running alongside active writes.',
+  },
+  mixed_rw_80_20: {
+    scenario: '500 interleaved operations (80% reads, 20% writes) under WAL mode — like background sync writing while the user browses.',
+    physics: 'WAL allows concurrent readers without blocking writers, so throughput reflects lock handoff plus per-op dispatch latency across the async bridge.',
+    takeaway: 'WAL mode is non-negotiable for responsive mobile apps with background sync.',
+  },
+  large_payload_scan: {
+    scenario: 'Reading 10 rows containing 1 MB binary blobs (10 MB total) — like cached thumbnails, offline documents, or local embeddings.',
+    physics: 'Plot twist: resqlite (2.40 ms) beats synchronous sqlite3 (9.86 ms) by 4.1× because copying blobs once into a flat native buffer avoids repeated FFI allocation and Dart isolate cloning.',
+    takeaway: 'Large blobs punish isolate message copying hard; zero-copy buffers make async faster than sync.',
+  },
+  reactive_fanout: {
+    scenario: '50 live watched queries listening on the database while 50 targeted row updates commit — like reactive Riverpod/BLoC screens.',
+    physics: 'Table-level invalidation wakes and re-runs more watchers per write, while tighter invalidation and faster async re-execution cut total end-to-end fanout time nearly in half.',
+    takeaway: 'Keep reactive queries scoped narrowly; sqlite3 and sqflite_ffi require building your own stream layer.',
+  },
+  ui_jank_heavy_scan: {
+    scenario: '5 heavy 25,000-row scans timed with a 4 ms main-isolate event-loop ticker — measuring actual Flutter frame drops (16.6 ms = 60 fps, 8.3 ms = 120 fps).',
+    physics: 'Background Dart isolates still stall the main isolate 8–13.5 ms and spike RSS past 100 MB because SendPort deserializes 25,000 Dart Maps on the UI thread. Flat native buffers hold 2.33 ms and 47.6 MB.',
+    takeaway: 'Off-thread SQL execution alone is not enough for 120 fps — zero-copy result delivery is the missing half.',
   },
 };
 
@@ -54,13 +117,13 @@ const state = {
   metric: 'median', // 'median' | 'rss' | 'cv'
   baseline: 'fastest', // 'fastest' | 'fastest_async' | 'sqlite3' | 'drift' | 'sqflite_ffi'
   selectedWorkload: 'ui_jank_heavy_scan',
-  raceWorkload: 'large_payload_scan',
+  raceWorkload: 'point_select_pk',
   raceSpeed: 'slow', // 'slow' | 'med' | 'real'
   raceRaf: null,
   simLib: 'resqlite',
   simRaf: null,
   versusA: 'resqlite',
-  versusB: 'drift',
+  versusB: 'sqlite3',
 };
 
 function fmtMs(v) {
@@ -246,13 +309,130 @@ function renderAll({ replayRace = false } = {}) {
   if (!state.data) return;
   renderHeaderMeta();
   renderKpis();
+  renderArchitectures();
   renderRaceSection({ replay: replayRace });
   renderJankSimulator();
   renderPareto();
+  renderPlotTwists();
   renderVersus();
   renderMatrix();
   renderDrilldown();
   renderPlatformTable();
+}
+
+function renderArchitectures() {
+  const { adapters } = state.data;
+  const el = document.getElementById('archGrid');
+  if (!el) return;
+  el.innerHTML = Object.entries(adapters)
+    .map(([id, a]) => {
+      const m = LIB_META[id] || {};
+      return `
+        <article class="arch-card" style="--arch-color:${libColor(id)}">
+          <div class="arch-head">
+            <span class="arch-name">
+              <span class="swatch" style="background:${libColor(id)}"></span>
+              ${id}
+            </span>
+            <span class="arch-ver">${a.package_version}</span>
+          </div>
+          <div class="arch-pipe">${m.pipe || a.execution_model}</div>
+          <p class="arch-body">${m.archBlurb || ''}</p>
+          <div class="arch-foot">${m.archTradeoff || ''}</div>
+        </article>`;
+    })
+    .join('');
+}
+
+function renderNarratorHtml(workloadId) {
+  const note = WORKLOAD_NOTES[workloadId];
+  if (!note) return '';
+  return `
+    <div class="narrator-grid">
+      <div>
+        <div class="narrator-label">The Scenario</div>
+        <p class="narrator-text">${note.scenario}</p>
+      </div>
+      <div>
+        <div class="narrator-label">Why This Happens</div>
+        <p class="narrator-text">${note.physics}</p>
+      </div>
+      <div>
+        <div class="narrator-label">Production Takeaway</div>
+        <p class="narrator-text">${note.takeaway}</p>
+      </div>
+    </div>`;
+}
+
+function renderPlotTwists() {
+  const el = document.getElementById('twistGrid');
+  if (!el) return;
+  const { results } = state.data;
+
+  const findMed = (wId, libId) => {
+    const row = (results[wId] || []).find((r) => r.adapter_id === libId && r.status === 'ok');
+    return row ? row.primary_stats_ms.median : null;
+  };
+
+  const scanResq = findMed('large_payload_scan', 'resqlite');
+  const scanSync = findMed('large_payload_scan', 'sqlite3');
+  const scanDrift = findMed('large_payload_scan', 'drift');
+  const scanRatio = scanResq && scanSync ? fmtRatio(scanSync / scanResq) : '4.1×';
+
+  const reactResq = findMed('reactive_fanout', 'resqlite');
+  const reactDrift = findMed('reactive_fanout', 'drift');
+  const reactAsync = findMed('reactive_fanout', 'sqlite_async');
+  const reactRatio = reactResq && reactDrift ? fmtRatio(reactDrift / reactResq) : '1.8×';
+
+  el.innerHTML = `
+    <article class="twist-card">
+      <div class="twist-kicker">Plot Twist #1 · Large Payloads &amp; Range Scans</div>
+      <h3>When an async pool beats synchronous FFI by ${scanRatio}</h3>
+      <div class="twist-stats">
+        <span class="twist-pill"><span class="swatch" style="background:var(--c-resqlite)"></span>resqlite ${fmtMs(scanResq)}</span>
+        <span class="twist-pill"><span class="swatch" style="background:var(--c-sqlite3)"></span>sqlite3 (sync) ${fmtMs(scanSync)}</span>
+        <span class="twist-pill"><span class="swatch" style="background:var(--c-drift)"></span>drift ${fmtMs(scanDrift)}</span>
+      </div>
+      <p>
+        Wait — how can an <em>async</em> library beat direct synchronous C calls on 10 × 1 MB reads
+        (and 200 × 100-row range scans)? Because crossing the FFI boundary per-row/per-cell and
+        allocating Dart wrapper objects adds up fast. Stepping in C and handing back a single packed
+        buffer flips the script completely.
+      </p>
+      <button type="button" class="twist-action" data-play-race="large_payload_scan">
+        Watch the 10 MB scan race →
+      </button>
+    </article>
+
+    <article class="twist-card">
+      <div class="twist-kicker">Plot Twist #2 · Reactive UI Streams</div>
+      <h3>50 live watched queries don't all need to re-run on every write</h3>
+      <div class="twist-stats">
+        <span class="twist-pill"><span class="swatch" style="background:var(--c-resqlite)"></span>resqlite ${fmtMs(reactResq)}</span>
+        <span class="twist-pill"><span class="swatch" style="background:var(--c-drift)"></span>drift ${fmtMs(reactDrift)}</span>
+        <span class="twist-pill"><span class="swatch" style="background:var(--c-sqlite_async)"></span>sqlite_async ${fmtMs(reactAsync)}</span>
+      </div>
+      <p>
+        Real Flutter apps don't just query once — they keep dozens of live streams open across tabs,
+        badges, and lists. With 50 active watchers and 50 targeted updates, fanout coordination and
+        re-query overhead create a <strong>${reactRatio}–2.0×</strong> gap — while <code>sqlite3</code>
+        and <code>sqflite_ffi</code> sit out entirely without a built-in stream engine.
+      </p>
+      <button type="button" class="twist-action" data-play-race="reactive_fanout">
+        Watch the reactive fanout race →
+      </button>
+    </article>`;
+
+  for (const btn of el.querySelectorAll('[data-play-race]')) {
+    btn.addEventListener('click', () => {
+      state.raceWorkload = btn.dataset.playRace;
+      state.selectedWorkload = btn.dataset.playRace;
+      renderRaceSection({ replay: true });
+      renderMatrix();
+      renderDrilldown();
+      document.getElementById('race').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
 }
 
 function renderHeaderMeta() {
@@ -366,6 +546,11 @@ function renderRaceSection({ replay = false } = {}) {
       state.raceWorkload = btn.dataset.raceW;
       renderRaceSection({ replay: true });
     });
+  }
+
+  const narratorEl = document.getElementById('raceNarrator');
+  if (narratorEl) {
+    narratorEl.innerHTML = renderNarratorHtml(state.raceWorkload);
   }
 
   const rows = results[state.raceWorkload] || [];
@@ -873,6 +1058,45 @@ function renderVersus() {
       <div class="versus-stat-sub">${jankSub}</div>
     </div>`;
 
+  const takeawayEl = document.getElementById('versusTakeaway');
+  if (takeawayEl) {
+    const metaA = LIB_META[idA] || {};
+    const metaB = LIB_META[idB] || {};
+    let verdictText;
+    if (idA === idB) {
+      verdictText = `Pick two different libraries above to compare their speed, UI-thread jank, and platform trade-offs.`;
+    } else {
+      const winner = winsA > winsB ? idA : winsB > winsA ? idB : null;
+      const fasterText =
+        geoMean >= 1.04
+          ? `<strong>${idA}</strong> leads overall (${fmtRatio(geoMean)} geometric mean, ${winsA}–${winsB} wins)`
+          : geoMean <= 1 / 1.04
+            ? `<strong>${idB}</strong> leads overall (${fmtRatio(1 / geoMean)} geometric mean, ${winsB}–${winsA} wins)`
+            : `<strong>${idA}</strong> and <strong>${idB}</strong> are virtually tied on geometric mean (${winsA}–${winsB} split across workloads)`;
+      const jankNote = jankPair
+        ? jankPair.msA < jankPair.msB
+          ? `, with <strong>${idA}</strong> cutting peak UI-thread stall by ${fmtRatio(jankPair.msB / jankPair.msA)} (${fmtMs(jankPair.msA)} vs ${fmtMs(jankPair.msB)})`
+          : `, with <strong>${idB}</strong> cutting peak UI-thread stall by ${fmtRatio(jankPair.msA / jankPair.msB)} (${fmtMs(jankPair.msB)} vs ${fmtMs(jankPair.msA)})`
+        : '';
+      const describeWeb = (w) =>
+        w === 'Yes (WASM)'
+          ? 'supports Web/WASM'
+          : w === 'Sibling pkg'
+            ? 'supports Web via a separate package'
+            : 'targets native platforms only';
+      const webDiff =
+        metaA.web !== metaB.web
+          ? `. Platform note: <code>${idA}</code> ${describeWeb(metaA.web)}, while <code>${idB}</code> ${describeWeb(metaB.web)}.`
+          : '.';
+      verdictText = `${fasterText}${jankNote}${webDiff}`;
+    }
+    takeawayEl.innerHTML = `
+      <div class="narrator-single">
+        <span class="narrator-label">The Trade-Off</span>
+        <p class="narrator-text">${verdictText}</p>
+      </div>`;
+  }
+
   // Diverging butterfly SVG (log2 scale around 1.0x center line)
   const W = 1020;
   const rowH = 38;
@@ -1065,6 +1289,11 @@ function renderDrilldown() {
 
   document.getElementById('drillTitle').textContent = spec.title;
   document.getElementById('drillDesc').textContent = spec.description;
+
+  const drillNarrator = document.getElementById('drillNarrator');
+  if (drillNarrator) {
+    drillNarrator.innerHTML = renderNarratorHtml(spec.id);
+  }
 
   const tabsEl = document.getElementById('workloadTabs');
   tabsEl.innerHTML = workloads
@@ -1264,9 +1493,38 @@ function renderPlatformTable() {
     <tbody>${rows}</tbody>`;
 }
 
+function initScrollSpy() {
+  const links = Array.from(document.querySelectorAll('#chapterRail .chapter-link'));
+  const sections = links
+    .map((a) => document.getElementById(a.dataset.chapter))
+    .filter(Boolean);
+  if (!sections.length || !('IntersectionObserver' in window)) return;
+
+  const setActive = (id) => {
+    for (const a of links) {
+      a.classList.toggle('active', a.dataset.chapter === id);
+    }
+  };
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const visible = entries
+        .filter((e) => e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (visible.length) {
+        setActive(visible[0].target.id);
+      }
+    },
+    { rootMargin: '-125px 0px -55% 0px', threshold: 0 },
+  );
+
+  for (const sec of sections) observer.observe(sec);
+}
+
 async function boot() {
   initTheme();
   initControls();
+  initScrollSpy();
   const res = await fetch('data/manifest.json');
   state.manifest = await res.json();
   const select = document.getElementById('datasetSelect');
