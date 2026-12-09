@@ -8,17 +8,33 @@
     name="description"
     content="Neutral, reproducible AOT benchmarks comparing sqlite3, sqflite_common_ffi, drift, sqlite_async, and resqlite on throughput, UI-thread jank, memory, and reactive streams."
   />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <div class="bg-atmosphere" aria-hidden="true"></div>
+
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="#">
-        <span class="brand-mark" aria-hidden="true">SQL</span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="8" ry="3"></ellipse>
+            <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"></path>
+            <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"></path>
+          </svg>
+        </span>
         <span class="brand-text">dart-sqlite-bench</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
-        <a href="#pareto">UI Jank vs Speed</a>
+        <a href="#race">Live Race</a>
+        <a href="#pareto">UI Jank</a>
+        <a href="#versus">Head-to-Head</a>
         <a href="#matrix">Matrix</a>
         <a href="#drilldown">Drill-Down</a>
         <a href="#platforms">Platforms</a>
@@ -34,7 +50,13 @@
           class="gh-link"
         >GitHub ↗</a>
         <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme" title="Toggle light / dark theme">
-          ◐
+          <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
         </button>
       </nav>
     </div>
@@ -44,19 +66,28 @@
     <section class="hero">
       <div class="hero-copy">
         <div class="eyebrow">
-          <span class="pill pill-ok" id="parityPill">100% PRAGMA Parity Verified</span>
+          <span class="pill pill-ok" id="parityPill">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span id="parityPillText">100% PRAGMA Parity Verified</span>
+          </span>
           <span class="pill" id="modePill">Untraced AOT · Fresh Process · Interleaved</span>
         </div>
-        <h1>Neutral AOT SQLite Benchmarks for Dart &amp; Flutter</h1>
+        <h1>
+          Neutral AOT SQLite Benchmarks<br />
+          <span class="hero-gradient">for Dart &amp; Flutter</span>
+        </h1>
         <p class="subtitle">
           Side-by-side throughput, main-isolate UI jank, peak memory, and reactive stream
-          measurements across <code>sqlite3</code>, <code>sqflite_common_ffi</code>,
+          telemetry across <code>sqlite3</code>, <code>sqflite_common_ffi</code>,
           <code>drift</code>, <code>sqlite_async</code>, and <code>resqlite</code>.
-          Maintainer adapter PRs welcome.
+          Every adapter is auditable; maintainer PRs welcome.
         </p>
       </div>
       <div class="dataset-bar">
-        <label class="dataset-label" for="datasetSelect">Hardware snapshot</label>
+        <div class="dataset-bar-head">
+          <label class="dataset-label" for="datasetSelect">Hardware snapshot</label>
+          <span class="dataset-chip">AOT Binary</span>
+        </div>
         <select id="datasetSelect" class="select"></select>
         <div class="env-meta" id="envMeta"></div>
       </div>
@@ -64,17 +95,76 @@
 
     <section class="kpi-grid" id="kpiGrid" aria-label="Key takeaways"></section>
 
+    <!-- Interactive Live Race Playground -->
+    <section class="card card-featured" id="race">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Interactive Replay</div>
+          <h2>Watch the Benchmark Race</h2>
+          <p class="section-desc">
+            Replay actual median AOT timings side by side in scaled real-time. Pick any workload,
+            hit <strong>Replay Race</strong>, and feel the gap between 2 ms and 30 ms — or test how
+            main-isolate stalls stutter a live 120 fps Flutter frame ticker.
+          </p>
+        </div>
+        <div class="race-actions">
+          <div class="segmented" id="raceSpeedSwitch" role="group" aria-label="Replay speed">
+            <button type="button" data-speed="0.03" class="active">Slow-Mo</button>
+            <button type="button" data-speed="0.12">Medium</button>
+            <button type="button" data-speed="1">Real-Time</button>
+          </div>
+          <button id="raceBtn" class="btn-primary" type="button">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <polygon points="6 3 20 12 6 21 6 3"></polygon>
+            </svg>
+            <span id="raceBtnLabel">Run Race</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="race-workload-bar" id="raceWorkloadPills" role="tablist" aria-label="Race workload"></div>
+
+      <div class="race-stage">
+        <div class="race-lanes" id="raceLanes"></div>
+        <aside class="jank-sim" id="jankSim">
+          <div class="jank-sim-head">
+            <span class="jank-sim-title">120 fps UI-Thread Feel</span>
+            <span class="jank-sim-badge" id="jankSimBadge">Select library</span>
+          </div>
+          <p class="jank-sim-desc" id="jankSimDesc">
+            Click any library below to simulate its real measured UI-thread stall on a live 120 fps animation loop.
+          </p>
+          <div class="jank-track-wrap">
+            <div class="jank-ball" id="jankBall"></div>
+            <div class="jank-fps-bars" id="jankFpsBars" aria-hidden="true"></div>
+          </div>
+          <div class="jank-sim-picker" id="jankSimPicker"></div>
+          <div class="jank-sim-readout" id="jankSimReadout"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Hero Pareto Scatter Plot -->
     <section class="card" id="pareto">
       <div class="section-head">
         <div>
-          <h2>Throughput vs UI-Thread Jank (Flutter 60 / 120 fps)</h2>
+          <div class="section-kicker">Flutter Frame Budget</div>
+          <h2>Throughput vs UI-Thread Jank (60 / 120 fps)</h2>
           <p class="section-desc">
             5 × 25,000-row scans measured with a 4 ms main-isolate event-loop ticker.
             <strong>Lower &amp; left is better</strong>; bubble area shows Peak Process RSS.
             Crossing 16.6 ms drops a 60 fps frame; crossing 8.3 ms drops a 120 fps ProMotion frame.
           </p>
         </div>
-        <div class="legend" id="paretoLegend"></div>
+        <div class="pareto-meta-right">
+          <div class="legend" id="paretoLegend"></div>
+          <div class="rss-legend" aria-label="Bubble size represents peak RSS">
+            <span class="rss-dot rss-dot-sm"></span>
+            <span>48 MB</span>
+            <span class="rss-dot rss-dot-lg"></span>
+            <span>105 MB Peak RSS</span>
+          </div>
+        </div>
       </div>
       <div class="chart-stage">
         <div id="paretoChart" class="svg-wrap"></div>
@@ -82,9 +172,46 @@
       </div>
     </section>
 
+    <!-- Head-to-Head Library Versus -->
+    <section class="card" id="versus">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Head-to-Head Showdown</div>
+          <h2>Compare Any Two Libraries</h2>
+          <p class="section-desc">
+            Pick two libraries to see every shared workload side by side on a log-scaled speedup chart —
+            bars extend toward whichever library is faster, with geometric mean speedup and memory delta.
+          </p>
+        </div>
+        <div class="versus-presets" id="versusPresets">
+          <button type="button" class="preset-chip" data-a="resqlite" data-b="drift">resqlite vs drift</button>
+          <button type="button" class="preset-chip" data-a="resqlite" data-b="sqlite3">resqlite vs sqlite3</button>
+          <button type="button" class="preset-chip" data-a="drift" data-b="sqlite_async">drift vs sqlite_async</button>
+          <button type="button" class="preset-chip" data-a="sqlite3" data-b="sqflite_ffi">sqlite3 vs sqflite_ffi</button>
+        </div>
+      </div>
+
+      <div class="versus-controls">
+        <div class="versus-picker">
+          <span class="versus-dot" id="versusDotA"></span>
+          <select id="versusSelectA" class="select select-compact" aria-label="Library A"></select>
+        </div>
+        <span class="versus-badge">VS</span>
+        <div class="versus-picker">
+          <span class="versus-dot" id="versusDotB"></span>
+          <select id="versusSelectB" class="select select-compact" aria-label="Library B"></select>
+        </div>
+      </div>
+
+      <div class="versus-summary" id="versusSummary"></div>
+      <div id="versusChart" class="svg-wrap"></div>
+    </section>
+
+    <!-- Interactive Comparison Matrix -->
     <section class="card" id="matrix">
       <div class="section-head">
         <div>
+          <div class="section-kicker">Full Telemetry</div>
           <h2>Interactive Comparison Matrix</h2>
           <p class="section-desc">
             Click any workload row to inspect raw repeat distributions below. Cells are colored by
@@ -119,9 +246,11 @@
       </div>
     </section>
 
+    <!-- Per-Workload Drill-Down -->
     <section class="card" id="drilldown">
       <div class="section-head">
         <div>
+          <div class="section-kicker">Raw Repeat Distributions</div>
           <h2 id="drillTitle">Per-Workload Drill-Down</h2>
           <p class="section-desc" id="drillDesc"></p>
         </div>
@@ -131,9 +260,12 @@
         <div class="drill-chart-panel">
           <div class="chart-caption">
             Median bar with <strong>IQR whisker</strong> and <strong>all individual AOT repeat dots</strong>
-            (no cherry-picking).
+            (hover any dot to inspect exact repeat timing).
           </div>
-          <div id="drillChart" class="svg-wrap"></div>
+          <div class="chart-stage">
+            <div id="drillChart" class="svg-wrap"></div>
+            <div id="drillTooltip" class="tooltip" hidden></div>
+          </div>
         </div>
         <div class="drill-table-panel">
           <div class="table-scroll">
@@ -143,9 +275,11 @@
       </div>
     </section>
 
+    <!-- Platforms & Repro -->
     <section class="card" id="platforms">
       <div class="section-head">
         <div>
+          <div class="section-kicker">Audit &amp; Reproducibility</div>
           <h2>Libraries, Verified PRAGMAs &amp; Platform Support</h2>
           <p class="section-desc">
             Every run queries <code>sqlite_version()</code> and live PRAGMAs before timing.
@@ -159,7 +293,12 @@
 
       <div class="repro-box">
         <div class="repro-head">
-          <strong>Reproduce locally or submit an adapter PR</strong>
+          <div class="repro-dots" aria-hidden="true">
+            <span class="term-dot term-r"></span>
+            <span class="term-dot term-y"></span>
+            <span class="term-dot term-g"></span>
+            <span class="repro-title">Reproduce locally or submit an adapter PR</span>
+          </div>
           <button id="copyCmdBtn" class="btn-subtle" type="button">Copy commands</button>
         </div>
         <pre id="reproCmd"><code>git clone https://github.com/danReynolds/dart-sqlite-bench.git

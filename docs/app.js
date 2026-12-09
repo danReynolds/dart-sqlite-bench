@@ -3,7 +3,6 @@ const REPO_URL = 'https://github.com/danReynolds/dart-sqlite-bench';
 const LIB_META = {
   sqlite3: {
     colorVar: 'var(--c-sqlite3)',
-    hex: '#475569',
     shortModel: 'sync FFI',
     reactive: false,
     encryption: false,
@@ -13,7 +12,6 @@ const LIB_META = {
   },
   sqflite_ffi: {
     colorVar: 'var(--c-sqflite_ffi)',
-    hex: '#d97706',
     shortModel: '1 isolate',
     reactive: false,
     encryption: false,
@@ -23,7 +21,6 @@ const LIB_META = {
   },
   drift: {
     colorVar: 'var(--c-drift)',
-    hex: '#2563eb',
     shortModel: 'bg isolate',
     reactive: true,
     encryption: false,
@@ -33,7 +30,6 @@ const LIB_META = {
   },
   sqlite_async: {
     colorVar: 'var(--c-sqlite_async)',
-    hex: '#7c3aed',
     shortModel: 'isolate pool',
     reactive: true,
     encryption: false,
@@ -43,7 +39,6 @@ const LIB_META = {
   },
   resqlite: {
     colorVar: 'var(--c-resqlite)',
-    hex: '#059669',
     shortModel: 'native pool',
     reactive: true,
     encryption: true,
@@ -59,6 +54,13 @@ const state = {
   metric: 'median', // 'median' | 'rss' | 'cv'
   baseline: 'fastest', // 'fastest' | 'fastest_async' | 'sqlite3' | 'drift' | 'sqflite_ffi'
   selectedWorkload: 'ui_jank_heavy_scan',
+  raceWorkload: 'large_payload_scan',
+  raceSpeed: 'slow', // 'slow' | 'med' | 'real'
+  raceRaf: null,
+  simLib: 'resqlite',
+  simRaf: null,
+  versusA: 'resqlite',
+  versusB: 'drift',
 };
 
 function fmtMs(v) {
@@ -137,7 +139,7 @@ function initTheme() {
     const next = isDark() ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     localStorage.setItem('dsb-theme', next);
-    renderAll();
+    renderAll({ replayRace: false });
   });
 }
 
@@ -162,6 +164,40 @@ function initControls() {
     renderMatrix();
   });
 
+  document.getElementById('raceSpeedSwitch').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-speed]');
+    if (!btn) return;
+    const val = btn.dataset.speed;
+    state.raceSpeed = val === '1' ? 'real' : val === '0.12' ? 'med' : 'slow';
+    for (const b of document.querySelectorAll('#raceSpeedSwitch button')) {
+      b.classList.toggle('active', b === btn);
+    }
+    startRaceAnimation();
+  });
+
+  document.getElementById('raceBtn').addEventListener('click', () => {
+    startRaceAnimation();
+  });
+
+  document.getElementById('versusPresets').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-a]');
+    if (!btn) return;
+    state.versusA = btn.dataset.a;
+    state.versusB = btn.dataset.b;
+    document.getElementById('versusSelectA').value = state.versusA;
+    document.getElementById('versusSelectB').value = state.versusB;
+    renderVersus();
+  });
+
+  document.getElementById('versusSelectA').addEventListener('change', (e) => {
+    state.versusA = e.target.value;
+    renderVersus();
+  });
+  document.getElementById('versusSelectB').addEventListener('change', (e) => {
+    state.versusB = e.target.value;
+    renderVersus();
+  });
+
   document.getElementById('copyCmdBtn').addEventListener('click', async () => {
     const text = document.getElementById('reproCmd').textContent;
     try {
@@ -183,14 +219,37 @@ async function loadDataset(file) {
   ) {
     state.selectedWorkload = state.data.workloads[0].id;
   }
-  renderAll();
+  if (
+    !state.data.workloads.some((w) => w.id === state.raceWorkload) &&
+    state.data.workloads.length > 0
+  ) {
+    state.raceWorkload = state.data.workloads[0].id;
+  }
+  populateVersusSelects();
+  renderAll({ replayRace: true });
 }
 
-function renderAll() {
+function populateVersusSelects() {
+  const ids = Object.keys(state.data.adapters);
+  const selA = document.getElementById('versusSelectA');
+  const selB = document.getElementById('versusSelectB');
+  const opts = ids.map((id) => `<option value="${id}">${id}</option>`).join('');
+  selA.innerHTML = opts;
+  selB.innerHTML = opts;
+  if (!ids.includes(state.versusA)) state.versusA = ids[0];
+  if (!ids.includes(state.versusB)) state.versusB = ids[1] || ids[0];
+  selA.value = state.versusA;
+  selB.value = state.versusB;
+}
+
+function renderAll({ replayRace = false } = {}) {
   if (!state.data) return;
   renderHeaderMeta();
   renderKpis();
+  renderRaceSection({ replay: replayRace });
+  renderJankSimulator();
   renderPareto();
+  renderVersus();
   renderMatrix();
   renderDrilldown();
   renderPlatformTable();
@@ -202,7 +261,8 @@ function renderHeaderMeta() {
     (a) => a.pragmas && a.pragmas.matches_standard === true,
   );
   const pill = document.getElementById('parityPill');
-  pill.textContent = allParity
+  const pillText = document.getElementById('parityPillText');
+  pillText.textContent = allParity
     ? '100% PRAGMA Parity Verified'
     : 'PRAGMA Parity Diff Detected';
   pill.className = allParity ? 'pill pill-ok' : 'pill';
@@ -218,41 +278,40 @@ function renderHeaderMeta() {
 
 function renderKpis() {
   const { results } = state.data;
-  const pk = results.point_select_pk || [];
-  const scan = results.large_payload_scan || [];
-  const jank = results.ui_jank_heavy_scan || [];
-  const reactive = results.reactive_fanout || [];
-
   const fastestOf = (rows) =>
-    rows
+    (rows || [])
       .filter((r) => r.status === 'ok')
       .sort((a, b) => a.primary_stats_ms.median - b.primary_stats_ms.median)[0];
 
-  const pkBest = fastestOf(pk);
-  const scanBest = fastestOf(scan);
-  const jankBest = fastestOf(jank);
-  const reactiveBest = fastestOf(reactive);
+  const pkBest = fastestOf(results.point_select_pk);
+  const scanBest = fastestOf(results.large_payload_scan);
+  const jankBest = fastestOf(results.ui_jank_heavy_scan);
+  const reactiveBest = fastestOf(results.reactive_fanout);
 
   const cards = [
     pkBest && {
+      workloadId: 'point_select_pk',
       kicker: 'Fastest Single-Row Micro-Lookup',
       val: fmtMs(pkBest.primary_stats_ms.median),
       lib: pkBest.adapter_id,
       sub: '1,000 PK selects · sync FFI avoids isolate hop',
     },
     scanBest && {
+      workloadId: 'large_payload_scan',
       kicker: 'Fastest 10 × 1 MB Payload Scan',
       val: fmtMs(scanBest.primary_stats_ms.median),
       lib: scanBest.adapter_id,
       sub: 'Zero-copy flat buffer beats sync & async peers',
     },
     jankBest && {
+      workloadId: 'ui_jank_heavy_scan',
       kicker: 'Lowest Main-Isolate UI Stall',
       val: fmtMs(jankBest.primary_stats_ms.median),
       lib: jankBest.adapter_id,
       sub: `5 × 25k-row scan · ${fmtRss(jankBest.peak_rss_mb.median)} peak RSS`,
     },
     reactiveBest && {
+      workloadId: 'reactive_fanout',
       kicker: 'Fastest Reactive Stream Fanout',
       val: fmtMs(reactiveBest.primary_stats_ms.median),
       lib: reactiveBest.adapter_id,
@@ -260,21 +319,309 @@ function renderKpis() {
     },
   ].filter(Boolean);
 
-  document.getElementById('kpiGrid').innerHTML = cards
+  const grid = document.getElementById('kpiGrid');
+  grid.innerHTML = cards
     .map(
       (c) => `
-      <div class="kpi">
+      <button type="button" class="kpi" data-jump="${c.workloadId}" style="--kpi-accent:${libColor(c.lib)}">
         <div class="kpi-kicker">${c.kicker}</div>
         <div class="kpi-value">
           <span>${c.val}</span>
           <span class="kpi-badge" style="background:${libColor(c.lib)}">${c.lib}</span>
         </div>
         <div class="kpi-sub">${c.sub}</div>
-      </div>`,
+      </button>`,
     )
     .join('');
+
+  for (const card of grid.querySelectorAll('.kpi[data-jump]')) {
+    card.addEventListener('click', () => {
+      state.selectedWorkload = card.dataset.jump;
+      state.raceWorkload = card.dataset.jump;
+      renderRaceSection({ replay: true });
+      renderMatrix();
+      renderDrilldown();
+      document.getElementById('drilldown').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
 }
 
+/* ===========================
+ * LIVE BENCHMARK RACE TRACK
+ * =========================== */
+function renderRaceSection({ replay = false } = {}) {
+  const { workloads, results } = state.data;
+  const pillsEl = document.getElementById('raceWorkloadPills');
+  pillsEl.innerHTML = workloads
+    .map(
+      (w) => `
+      <button type="button" class="workload-tab ${w.id === state.raceWorkload ? 'active' : ''}" data-race-w="${w.id}">
+        ${w.title}
+      </button>`,
+    )
+    .join('');
+
+  for (const btn of pillsEl.querySelectorAll('button')) {
+    btn.addEventListener('click', () => {
+      state.raceWorkload = btn.dataset.raceW;
+      renderRaceSection({ replay: true });
+    });
+  }
+
+  const rows = results[state.raceWorkload] || [];
+  const okRows = rows
+    .filter((r) => r.status === 'ok')
+    .sort((a, b) => a.primary_stats_ms.median - b.primary_stats_ms.median);
+  const fastestMs = okRows.length ? okRows[0].primary_stats_ms.median : 1;
+  const rankMap = new Map(okRows.map((r, i) => [r.adapter_id, i + 1]));
+
+  const lanesEl = document.getElementById('raceLanes');
+  lanesEl.innerHTML = rows
+    .map((r) => {
+      const meta = LIB_META[r.adapter_id] || {};
+      const color = libColor(r.adapter_id);
+      if (r.status !== 'ok') {
+        return `
+          <div class="race-lane is-na" style="--lane-color:${color}">
+            <div class="race-lane-top">
+              <span class="race-lib">
+                <span class="swatch" style="background:${color}"></span>
+                ${r.adapter_id}
+                <span class="race-model">${meta.shortModel || ''}</span>
+              </span>
+              <span class="race-na-note">N/A (${r.unsupported_reason || 'unsupported'})</span>
+            </div>
+            <div class="race-track"></div>
+          </div>`;
+      }
+      const ms = r.primary_stats_ms.median;
+      const rank = rankMap.get(r.adapter_id) || 0;
+      const ratio = ms / fastestMs;
+      const medal = rank === 1 ? '🥇 1st' : rank === 2 ? '🥈 2nd' : rank === 3 ? '🥉 3rd' : `#${rank}`;
+      const badgeLabel = rank === 1 ? `${medal}` : `${medal} · ${fmtRatio(ratio)}`;
+
+      return `
+        <div class="race-lane" data-race-id="${r.adapter_id}" data-ms="${ms}" data-rank="${rank}" style="--lane-color:${color}">
+          <div class="race-lane-top">
+            <span class="race-lib">
+              <span class="swatch" style="background:${color}"></span>
+              ${r.adapter_id}
+              <span class="race-model">${meta.shortModel || ''}</span>
+            </span>
+            <span class="race-stats">
+              <span class="race-badge ${rank === 1 ? 'medal-1' : ''}" data-role="badge">${badgeLabel}</span>
+              <span class="race-clock" data-role="clock">${fmtMs(ms)}</span>
+            </span>
+          </div>
+          <div class="race-track">
+            <div class="race-bar" data-role="bar" style="width:${replay ? 0 : 100}%"></div>
+          </div>
+        </div>`;
+    })
+    .join('');
+
+  if (replay) {
+    startRaceAnimation();
+  } else {
+    // Show finished state immediately (e.g. on theme switch)
+    for (const lane of lanesEl.querySelectorAll('.race-lane[data-race-id]')) {
+      const rank = Number(lane.dataset.rank);
+      lane.classList.toggle('is-winner', rank === 1);
+      lane.querySelector('[data-role="bar"]').style.width = '100%';
+      lane.querySelector('[data-role="badge"]').classList.add('visible');
+    }
+  }
+}
+
+function startRaceAnimation() {
+  if (state.raceRaf) {
+    cancelAnimationFrame(state.raceRaf);
+    state.raceRaf = null;
+  }
+  const lanes = Array.from(document.querySelectorAll('#raceLanes .race-lane[data-race-id]'));
+  if (!lanes.length) return;
+
+  const maxMs = Math.max(...lanes.map((l) => Number(l.dataset.ms)), 1);
+  // Compute total visual duration so the slowest library finishes cleanly
+  let visualTotalMs;
+  if (state.raceSpeed === 'real') {
+    visualTotalMs = Math.max(maxMs, 16);
+  } else if (state.raceSpeed === 'med') {
+    visualTotalMs = 950;
+  } else {
+    visualTotalMs = 2100;
+  }
+
+  for (const lane of lanes) {
+    lane.classList.remove('is-winner');
+    lane.querySelector('[data-role="bar"]').style.width = '0%';
+    lane.querySelector('[data-role="badge"]').classList.remove('visible');
+    lane.querySelector('[data-role="clock"]').textContent = '0.00 ms';
+  }
+
+  const btnLabel = document.getElementById('raceBtnLabel');
+  btnLabel.textContent = 'Racing…';
+  const start = performance.now();
+
+  function tick(now) {
+    const elapsedWall = now - start;
+    const simMs = (elapsedWall / visualTotalMs) * maxMs;
+    let allDone = true;
+
+    for (const lane of lanes) {
+      const targetMs = Number(lane.dataset.ms);
+      const rank = Number(lane.dataset.rank);
+      const pct = Math.min(1, simMs / targetMs);
+      const bar = lane.querySelector('[data-role="bar"]');
+      const clock = lane.querySelector('[data-role="clock"]');
+      const badge = lane.querySelector('[data-role="badge"]');
+
+      bar.style.width = `${(pct * 100).toFixed(2)}%`;
+      if (pct >= 1) {
+        clock.textContent = fmtMs(targetMs);
+        badge.classList.add('visible');
+        if (rank === 1) lane.classList.add('is-winner');
+      } else {
+        allDone = false;
+        clock.textContent = fmtMs(simMs);
+      }
+    }
+
+    if (!allDone) {
+      state.raceRaf = requestAnimationFrame(tick);
+    } else {
+      state.raceRaf = null;
+      btnLabel.textContent = 'Replay Race';
+    }
+  }
+
+  state.raceRaf = requestAnimationFrame(tick);
+}
+
+/* ===========================
+ * 120 FPS UI-THREAD FEEL SIM
+ * =========================== */
+function renderJankSimulator() {
+  const jankRows = (state.data.results.ui_jank_heavy_scan || []).filter((r) => r.status === 'ok');
+  if (!jankRows.length) return;
+
+  if (!jankRows.some((r) => r.adapter_id === state.simLib)) {
+    state.simLib = jankRows[0].adapter_id;
+  }
+
+  const picker = document.getElementById('jankSimPicker');
+  picker.innerHTML = jankRows
+    .map(
+      (r) => `
+      <button type="button" class="sim-pill ${r.adapter_id === state.simLib ? 'active' : ''}" data-sim-lib="${r.adapter_id}">
+        <span class="swatch" style="background:${libColor(r.adapter_id)};width:8px;height:8px"></span>
+        ${r.adapter_id}
+      </button>`,
+    )
+    .join('');
+
+  for (const btn of picker.querySelectorAll('button')) {
+    btn.addEventListener('click', () => {
+      state.simLib = btn.dataset.simLib;
+      renderJankSimulator();
+    });
+  }
+
+  const row = jankRows.find((r) => r.adapter_id === state.simLib) || jankRows[0];
+  const stallMs = row.primary_stats_ms.median;
+  const elapsedMs = row.elapsed_stats_ms.median;
+  const rssMb = row.peak_rss_mb.median;
+
+  const badge = document.getElementById('jankSimBadge');
+  badge.classList.remove('is-warn', 'is-jank');
+  if (stallMs <= 8.3) {
+    badge.textContent = `${fmtMs(stallMs)} · 120 fps safe`;
+  } else if (stallMs <= 16.6) {
+    badge.textContent = `${fmtMs(stallMs)} · Drops 120 fps`;
+    badge.classList.add('is-warn');
+  } else {
+    badge.textContent = `${fmtMs(stallMs)} · Drops 60 fps`;
+    badge.classList.add('is-jank');
+  }
+
+  document.getElementById('jankSim').style.setProperty('--sim-color', libColor(row.adapter_id));
+  document.getElementById('jankSimDesc').innerHTML =
+    `Simulating <strong>${row.adapter_id}</strong>'s real <code>${fmtMs(stallMs)}</code> max main-isolate stall during 5 × 25k-row scans.`;
+  document.getElementById('jankSimReadout').innerHTML =
+    `<span>Scan: <strong>${fmtMs(elapsedMs)}</strong></span><span>Peak RSS: <strong>${fmtRss(rssMb)}</strong></span>`;
+
+  // Build 26 live frame-time bars if not present
+  const barsEl = document.getElementById('jankFpsBars');
+  if (!barsEl.children.length) {
+    barsEl.innerHTML = Array.from({ length: 26 }, () => '<span class="jank-fps-bar" style="height:18%"></span>').join('');
+  }
+
+  startJankLoop(stallMs);
+}
+
+function startJankLoop(stallMs) {
+  if (state.simRaf) {
+    cancelAnimationFrame(state.simRaf);
+    state.simRaf = null;
+  }
+
+  const ball = document.getElementById('jankBall');
+  const track = ball ? ball.parentElement : null;
+  const barsEl = document.getElementById('jankFpsBars');
+  if (!ball || !track || !barsEl) return;
+
+  const bars = Array.from(barsEl.children);
+  const frameHeights = new Array(bars.length).fill(4);
+  let phase = 0;
+  let lastT = performance.now();
+  let lastBarUpdate = lastT;
+  let freezeUntil = 0;
+  let nextSpikeAt = lastT + 550;
+
+  // Exaggerate visual freeze gently ONLY when stall > 8.3ms so 60Hz browsers let you feel 120fps jank
+  const visualFreezeMs = stallMs <= 4 ? 0 : stallMs <= 8.3 ? stallMs * 2.5 : stallMs * 9.5;
+
+  function step(now) {
+    const dt = Math.min(50, now - lastT);
+    lastT = now;
+
+    if (now >= nextSpikeAt && visualFreezeMs > 0) {
+      freezeUntil = now + visualFreezeMs;
+      nextSpikeAt = now + 1150;
+    }
+
+    const isFrozen = now < freezeUntil;
+    if (!isFrozen) {
+      phase += dt * 0.0024;
+      const maxTravel = Math.max(20, track.clientWidth - 28 - 24);
+      const x = ((Math.sin(phase) + 1) / 2) * maxTravel;
+      ball.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
+    }
+
+    if (now - lastBarUpdate >= 70) {
+      lastBarUpdate = now;
+      frameHeights.shift();
+      const simulatedFrameMs = isFrozen ? stallMs : 2.1 + Math.random() * 1.4;
+      frameHeights.push(simulatedFrameMs);
+
+      for (let i = 0; i < bars.length; i++) {
+        const v = frameHeights[i];
+        const pct = Math.min(100, Math.max(14, (v / 18) * 100));
+        bars[i].style.height = `${pct.toFixed(0)}%`;
+        bars[i].classList.toggle('is-red', v >= 13.0);
+        bars[i].classList.toggle('is-amber', v > 8.3 && v < 13.0);
+      }
+    }
+
+    state.simRaf = requestAnimationFrame(step);
+  }
+
+  state.simRaf = requestAnimationFrame(step);
+}
+
+/* ===========================
+ * HERO PARETO SCATTER PLOT
+ * =========================== */
 function renderPareto() {
   const rows = (state.data.results.ui_jank_heavy_scan || []).filter(
     (r) => r.status === 'ok',
@@ -291,8 +638,8 @@ function renderPareto() {
     .join('');
 
   const W = 980;
-  const H = 360;
-  const pad = { top: 26, right: 44, bottom: 52, left: 66 };
+  const H = 368;
+  const pad = { top: 28, right: 44, bottom: 54, left: 68 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
 
@@ -303,10 +650,10 @@ function renderPareto() {
   const sy = (y) => pad.top + plotH - (y / maxY) * plotH;
   const sr = (rss) => Math.max(9, Math.min(24, Math.sqrt(rss) * 1.9));
 
-  const gridColor = isDark() ? '#1f2937' : '#e2e8f0';
+  const gridColor = isDark() ? '#1e293b' : '#e2e8f0';
   const axisColor = isDark() ? '#94a3b8' : '#64748b';
-  const labelColor = isDark() ? '#f8fafc' : '#0f172a';
-  const sweetFill = isDark() ? 'rgba(16,185,129,0.08)' : 'rgba(16,185,129,0.07)';
+  const labelColor = isDark() ? '#f8fafc' : '#0b1120';
+  const sweetFill = isDark() ? 'rgba(16,185,129,0.09)' : 'rgba(16,185,129,0.07)';
 
   const xTicks = 5;
   const yTicks = 5;
@@ -359,7 +706,6 @@ function renderPareto() {
       );
       let labelX = cx;
       let labelY = Math.max(pad.top + 12, cy - rad - 8);
-      let anchor = 'middle';
       if (hasCloseNeighborAbove) {
         labelY = Math.min(pad.top + plotH - 8, cy + rad + 15);
       } else if (hasCloseNeighborBelow) {
@@ -368,22 +714,23 @@ function renderPareto() {
       }
       return `
         <g class="pareto-dot" data-id="${r.adapter_id}" style="cursor:pointer">
-          <circle cx="${cx}" cy="${cy}" r="${rad}" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="2.5"/>
+          <circle cx="${cx}" cy="${cy}" r="${rad + 5}" fill="${color}" fill-opacity="0.06" pointer-events="none"/>
+          <circle cx="${cx}" cy="${cy}" r="${rad}" fill="${color}" fill-opacity="0.24" stroke="${color}" stroke-width="2.5"/>
           <circle cx="${cx}" cy="${cy}" r="3.5" fill="${color}" pointer-events="none"/>
-          <text x="${labelX}" y="${labelY}" text-anchor="${anchor}" fill="${labelColor}" font-size="12" font-weight="700" font-family="var(--font-mono)" pointer-events="none">${r.adapter_id}</text>
+          <text x="${labelX}" y="${labelY}" text-anchor="middle" fill="${labelColor}" font-size="12" font-weight="700" font-family="var(--font-mono)" pointer-events="none">${r.adapter_id}</text>
         </g>`;
     })
     .join('');
 
   const svg = `
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Throughput versus UI-thread jank scatter plot">
-      <rect x="${pad.left}" y="${y120}" width="${plotW}" height="${pad.top + plotH - y120}" fill="${sweetFill}"/>
+      <rect x="${pad.left}" y="${y120}" width="${plotW}" height="${pad.top + plotH - y120}" fill="${sweetFill}" rx="4"/>
       ${gridLines.join('')}
       <line x1="${pad.left}" y1="${y60}" x2="${pad.left + plotW}" y2="${y60}" stroke="#e11d48" stroke-width="1.5" stroke-dasharray="6 4"/>
       <text x="${pad.left + 10}" y="${y60 - 6}" text-anchor="start" fill="#e11d48" font-size="11" font-weight="700">16.6 ms — 60 fps frame drop threshold</text>
       <line x1="${pad.left}" y1="${y120}" x2="${pad.left + plotW}" y2="${y120}" stroke="#d97706" stroke-width="1.5" stroke-dasharray="4 4"/>
       <text x="${pad.left + 10}" y="${y120 - 6}" text-anchor="start" fill="#d97706" font-size="11" font-weight="700">8.3 ms — 120 fps ProMotion threshold</text>
-      <text x="${pad.left + plotW - 10}" y="${pad.top + plotH - 12}" text-anchor="end" fill="#059669" font-size="11" font-weight="700">120 fps safe zone (low stall)</text>
+      <text x="${pad.left + plotW - 10}" y="${pad.top + plotH - 12}" text-anchor="end" fill="#059669" font-size="11" font-weight="700">✦ 120 fps safe zone (low stall)</text>
       ${points}
       <text x="${pad.left + plotW / 2}" y="${H - 10}" text-anchor="middle" fill="${axisColor}" font-size="12" font-weight="600">← faster — Total Elapsed Scan Time (ms)</text>
       <text transform="rotate(-90)" x="${-(pad.top + plotH / 2)}" y="18" text-anchor="middle" fill="${axisColor}" font-size="12" font-weight="600">← smoother — Max Main-Isolate UI Stall (ms)</text>
@@ -394,25 +741,210 @@ function renderPareto() {
 
   const tooltip = document.getElementById('paretoTooltip');
   const stage = wrap.parentElement;
+  const svgEl = wrap.querySelector('svg');
   const byId = Object.fromEntries(rows.map((r) => [r.adapter_id, r]));
 
   for (const g of wrap.querySelectorAll('.pareto-dot')) {
     g.addEventListener('mouseenter', (ev) => {
+      svgEl.classList.add('pareto-dim');
+      g.classList.add('is-active');
       const r = byId[g.dataset.id];
       tooltip.innerHTML = `
         <strong>${r.display_name}</strong> (${r.execution_model})<br/>
         Max UI stall: <strong>${fmtMs(r.primary_stats_ms.median)}</strong><br/>
         Scan elapsed: <strong>${fmtMs(r.elapsed_stats_ms.median)}</strong><br/>
-        Peak RSS: <strong>${fmtRss(r.peak_rss_mb.median)}</strong>`;
+        Peak RSS: <strong>${fmtRss(r.peak_rss_mb.median)}</strong><br/>
+        <span style="opacity:0.72;font-size:11px">Click to drill down</span>`;
       tooltip.hidden = false;
       positionTooltip(ev, stage, tooltip);
     });
     g.addEventListener('mousemove', (ev) => positionTooltip(ev, stage, tooltip));
-    g.addEventListener('mouseleave', () => (tooltip.hidden = true));
+    g.addEventListener('mouseleave', () => {
+      svgEl.classList.remove('pareto-dim');
+      g.classList.remove('is-active');
+      tooltip.hidden = true;
+    });
     g.addEventListener('click', () => {
       state.selectedWorkload = 'ui_jank_heavy_scan';
+      renderMatrix();
       renderDrilldown();
       document.getElementById('drilldown').scrollIntoView({ behavior: 'smooth' });
+    });
+  }
+}
+
+/* ===========================
+ * HEAD-TO-HEAD VERSUS SHOWDOWN
+ * =========================== */
+function renderVersus() {
+  const { workloads, results } = state.data;
+  const idA = state.versusA;
+  const idB = state.versusB;
+  const colA = libColor(idA);
+  const colB = libColor(idB);
+
+  document.getElementById('versusDotA').style.background = colA;
+  document.getElementById('versusDotB').style.background = colB;
+
+  for (const btn of document.querySelectorAll('#versusPresets .preset-chip')) {
+    const match = btn.dataset.a === idA && btn.dataset.b === idB;
+    btn.classList.toggle('active', match);
+  }
+
+  const pairs = [];
+  let winsA = 0;
+  let winsB = 0;
+  let ties = 0;
+  let logSum = 0;
+  const rssDiffs = [];
+
+  for (const w of workloads) {
+    const rows = results[w.id] || [];
+    const rA = rows.find((r) => r.adapter_id === idA && r.status === 'ok');
+    const rB = rows.find((r) => r.adapter_id === idB && r.status === 'ok');
+    if (!rA || !rB) {
+      pairs.push({ w, rA, rB, shared: false });
+      continue;
+    }
+    const msA = rA.primary_stats_ms.median;
+    const msB = rB.primary_stats_ms.median;
+    // ratio > 1 means A is faster than B (B took more ms than A)
+    const ratio = msB / msA;
+    logSum += Math.log(ratio);
+    rssDiffs.push(rB.peak_rss_mb.median - rA.peak_rss_mb.median);
+    if (ratio > 1.03) winsA++;
+    else if (ratio < 1 / 1.03) winsB++;
+    else ties++;
+    pairs.push({ w, rA, rB, msA, msB, ratio, shared: true });
+  }
+
+  const sharedPairs = pairs.filter((p) => p.shared);
+  const geoMean = sharedPairs.length ? Math.exp(logSum / sharedPairs.length) : 1;
+  const avgRssSaved = rssDiffs.length
+    ? rssDiffs.reduce((a, b) => a + b, 0) / rssDiffs.length
+    : 0;
+
+  let geoHeadline;
+  let geoColor = 'var(--text)';
+  if (idA === idB) {
+    geoHeadline = '1.00× (same library)';
+  } else if (geoMean >= 1.02) {
+    geoHeadline = `${fmtRatio(geoMean)} faster (${idA})`;
+    geoColor = colA;
+  } else if (geoMean <= 1 / 1.02) {
+    geoHeadline = `${fmtRatio(1 / geoMean)} faster (${idB})`;
+    geoColor = colB;
+  } else {
+    geoHeadline = 'Virtually tied';
+  }
+
+  let rssHeadline;
+  if (Math.abs(avgRssSaved) < 1) {
+    rssHeadline = 'Same avg RSS';
+  } else if (avgRssSaved > 0) {
+    rssHeadline = `${avgRssSaved.toFixed(1)} MB less (${idA})`;
+  } else {
+    rssHeadline = `${Math.abs(avgRssSaved).toFixed(1)} MB less (${idB})`;
+  }
+
+  const jankPair = pairs.find((p) => p.w.id === 'ui_jank_heavy_scan' && p.shared);
+  const jankSub = jankPair
+    ? `${idA}: ${fmtMs(jankPair.msA)} vs ${idB}: ${fmtMs(jankPair.msB)} max stall`
+    : 'Shared workloads compared';
+
+  document.getElementById('versusSummary').innerHTML = `
+    <div class="versus-stat">
+      <div class="versus-stat-label">Workload Scorecard (${sharedPairs.length} shared)</div>
+      <div class="versus-stat-val">
+        <span style="color:${colA}">${idA} ${winsA}</span>
+        <span style="color:var(--text-soft)"> – </span>
+        <span style="color:${colB}">${winsB} ${idB}</span>
+      </div>
+      <div class="versus-stat-sub">${ties ? `${ties} within 3% tie margin` : 'Lower median wins each workload'}</div>
+    </div>
+    <div class="versus-stat">
+      <div class="versus-stat-label">Geometric Mean Speedup</div>
+      <div class="versus-stat-val" style="color:${geoColor}">${geoHeadline}</div>
+      <div class="versus-stat-sub">Equal weight across all ${sharedPairs.length} shared workloads</div>
+    </div>
+    <div class="versus-stat">
+      <div class="versus-stat-label">Memory &amp; UI Jank Delta</div>
+      <div class="versus-stat-val">${rssHeadline}</div>
+      <div class="versus-stat-sub">${jankSub}</div>
+    </div>`;
+
+  // Diverging butterfly SVG (log2 scale around 1.0x center line)
+  const W = 1020;
+  const rowH = 38;
+  const pad = { top: 34, right: 32, bottom: 26, left: 296 };
+  const H = pad.top + pairs.length * rowH + pad.bottom;
+  const chartW = W - pad.left - pad.right;
+  const midX = pad.left + chartW / 2;
+  const halfW = chartW / 2 - 74; // leave clean space for value labels at tips
+
+  const maxLog = Math.max(
+    1.5,
+    ...sharedPairs.map((p) => Math.abs(Math.log2(p.ratio))),
+  );
+
+  const textCol = isDark() ? '#f8fafc' : '#0b1120';
+  const mutedCol = isDark() ? '#94a3b8' : '#64748b';
+  const gridCol = isDark() ? '#1e293b' : '#e2e8f0';
+  const surfaceBg = isDark() ? '#0f172a' : '#ffffff';
+
+  const rowSvgs = pairs
+    .map((p, idx) => {
+      const y = pad.top + idx * rowH;
+      const cy = y + rowH / 2;
+      if (!p.shared) {
+        const whoMissing = !p.rA && !p.rB ? 'Neither supports' : !p.rA ? `${idA} N/A` : `${idB} N/A`;
+        const pillW = Math.max(92, whoMissing.length * 7.4 + 20);
+        return `
+          <line x1="${pad.left}" y1="${y + rowH}" x2="${W - pad.right}" y2="${y + rowH}" stroke="${gridCol}" stroke-opacity="0.5"/>
+          <text x="${pad.left - 14}" y="${cy + 4}" text-anchor="end" fill="${mutedCol}" font-size="12" font-weight="600">${p.w.title}</text>
+          <rect x="${midX - pillW / 2}" y="${cy - 11}" width="${pillW}" height="22" rx="11" fill="${surfaceBg}" stroke="${gridCol}" stroke-width="1"/>
+          <text x="${midX}" y="${cy + 4}" text-anchor="middle" fill="${mutedCol}" font-size="11" font-family="var(--font-mono)">${whoMissing}</text>`;
+      }
+
+      const logVal = Math.log2(p.ratio); // >0 => A faster (left), <0 => B faster (right)
+      const len = Math.max(4, (Math.abs(logVal) / maxLog) * halfW);
+      const aFaster = logVal >= 0;
+      const barX = aFaster ? midX - len : midX;
+      const barCol = aFaster ? colA : colB;
+      const mult = aFaster ? p.ratio : 1 / p.ratio;
+      const label = `${fmtRatio(mult)}`;
+      const labelX = aFaster ? barX - 8 : barX + len + 8;
+      const anchor = aFaster ? 'end' : 'start';
+
+      return `
+        <g class="versus-row" data-w="${p.w.id}" style="cursor:pointer">
+          <line x1="${pad.left}" y1="${y + rowH}" x2="${W - pad.right}" y2="${y + rowH}" stroke="${gridCol}" stroke-opacity="0.5"/>
+          <text x="${pad.left - 14}" y="${cy + 4}" text-anchor="end" fill="${textCol}" font-size="12" font-weight="600">${p.w.title}</text>
+          <rect x="${barX}" y="${cy - 10}" width="${len}" height="20" rx="5" fill="${barCol}" fill-opacity="0.28" stroke="${barCol}" stroke-width="1.5"/>
+          <text x="${labelX}" y="${cy + 4}" text-anchor="${anchor}" fill="${barCol}" font-size="11.5" font-weight="700" font-family="var(--font-mono)">${label}</text>
+        </g>`;
+    })
+    .join('');
+
+  const svg = `
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Head-to-head speedup chart comparing ${idA} and ${idB}">
+      <line x1="${midX}" y1="${pad.top - 4}" x2="${midX}" y2="${H - pad.bottom + 4}" stroke="${mutedCol}" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <text x="${midX - 54}" y="20" text-anchor="end" fill="${colA}" font-size="12" font-weight="700" font-family="var(--font-mono)">← ${idA} faster</text>
+      <rect x="${midX - 38}" y="6" width="76" height="20" rx="10" fill="${surfaceBg}" stroke="${gridCol}" stroke-width="1"/>
+      <text x="${midX}" y="19.5" text-anchor="middle" fill="${mutedCol}" font-size="10.5" font-weight="600" font-family="var(--font-mono)">1.0× tie</text>
+      <text x="${midX + 54}" y="20" text-anchor="start" fill="${colB}" font-size="12" font-weight="700" font-family="var(--font-mono)">${idB} faster →</text>
+      ${rowSvgs}
+    </svg>`;
+
+  const wrap = document.getElementById('versusChart');
+  wrap.innerHTML = svg;
+
+  for (const rowEl of wrap.querySelectorAll('.versus-row')) {
+    rowEl.addEventListener('click', () => {
+      state.selectedWorkload = rowEl.dataset.w;
+      renderMatrix();
+      renderDrilldown();
+      document.getElementById('drilldown').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
   }
 }
@@ -421,12 +953,15 @@ function positionTooltip(ev, container, tooltip) {
   const rect = container.getBoundingClientRect();
   let x = ev.clientX - rect.left + 14;
   let y = ev.clientY - rect.top - 12;
-  if (x + 220 > rect.width) x = ev.clientX - rect.left - 220;
+  if (x + 225 > rect.width) x = ev.clientX - rect.left - 225;
   if (y < 0) y = 8;
   tooltip.style.left = `${x}px`;
   tooltip.style.top = `${y}px`;
 }
 
+/* ===========================
+ * INTERACTIVE MATRIX
+ * =========================== */
 function renderMatrix() {
   const { adapters, workloads, results } = state.data;
   const adapterIds = Object.keys(adapters);
@@ -457,15 +992,16 @@ function renderMatrix() {
       const okVals = rows
         .map((r) => ({ id: r.adapter_id, val: getMetricValue(r, state.metric) }))
         .filter((x) => x.val != null && x.val > 0);
+      const minOverall = okVals.length ? Math.min(...okVals.map((x) => x.val)) : null;
 
       if (state.baseline === 'fastest') {
-        if (okVals.length) baseVal = Math.min(...okVals.map((x) => x.val));
+        baseVal = minOverall;
       } else if (state.baseline === 'fastest_async') {
         const asyncVals = okVals.filter((x) => x.id !== 'sqlite3');
         if (asyncVals.length) baseVal = Math.min(...asyncVals.map((x) => x.val));
       } else {
         const chosen = okVals.find((x) => x.id === state.baseline);
-        baseVal = chosen ? chosen.val : (okVals.length ? Math.min(...okVals.map((x) => x.val)) : null);
+        baseVal = chosen ? chosen.val : minOverall;
       }
 
       const cells = adapterIds
@@ -476,11 +1012,12 @@ function renderMatrix() {
             return `<td><span class="cell-na">N/A</span></td>`;
           }
           const ratio = baseVal && baseVal > 0 ? val / baseVal : null;
+          const isBest = minOverall != null && val <= minOverall * 1.001;
           return `
             <td>
               <span class="cell-box" style="${heatStyle(ratio)}">
                 <span class="cell-val">${formatMetricCell(val, state.metric)}</span>
-                <span class="cell-ratio">${fmtRatio(ratio)}</span>
+                <span class="cell-ratio">${isBest ? '★ ' : ''}${fmtRatio(ratio)}</span>
               </span>
             </td>`;
         })
@@ -518,6 +1055,9 @@ function renderMatrix() {
   }
 }
 
+/* ===========================
+ * PER-WORKLOAD DRILL-DOWN
+ * =========================== */
 function renderDrilldown() {
   const { workloads, results } = state.data;
   const spec = workloads.find((w) => w.id === state.selectedWorkload) || workloads[0];
@@ -543,23 +1083,32 @@ function renderDrilldown() {
     });
   }
 
-  // Horizontal bar + IQR whisker + raw repeat dots SVG
   const okRows = rows.filter((r) => r.status === 'ok');
   const maxVal = Math.max(
     ...okRows.flatMap((r) => r.samples_ms || [r.primary_stats_ms.max]),
     1,
-  ) * 1.15;
+  ) * 1.16;
 
   const W = 560;
   const rowH = 44;
-  const pad = { top: 14, right: 76, bottom: 26, left: 108 };
+  const pad = { top: 14, right: 78, bottom: 32, left: 108 };
   const H = pad.top + rows.length * rowH + pad.bottom;
   const barW = W - pad.left - pad.right;
   const sx = (v) => pad.left + (v / maxVal) * barW;
 
-  const textCol = isDark() ? '#f8fafc' : '#0f172a';
+  const textCol = isDark() ? '#f8fafc' : '#0b1120';
   const mutedCol = isDark() ? '#94a3b8' : '#64748b';
-  const gridCol = isDark() ? '#1f2937' : '#e2e8f0';
+  const gridCol = isDark() ? '#1e293b' : '#e2e8f0';
+
+  const axisTicks = [0, 0.25, 0.5, 0.75, 1]
+    .map((f) => {
+      const val = maxVal * f;
+      const x = sx(val);
+      return `
+        <line x1="${x}" y1="${pad.top}" x2="${x}" y2="${H - pad.bottom}" stroke="${gridCol}" stroke-width="${f === 0 ? 1.5 : 1}" stroke-dasharray="${f === 0 ? '' : '3 3'}"/>
+        <text x="${x}" y="${H - pad.bottom + 16}" text-anchor="middle" fill="${mutedCol}" font-size="10.5" font-family="var(--font-mono)">${val >= 10 ? val.toFixed(0) : val.toFixed(1)} ms</text>`;
+    })
+    .join('');
 
   const bars = rows
     .map((r, idx) => {
@@ -575,26 +1124,44 @@ function renderDrilldown() {
       const q1 = r.primary_stats_ms.q1;
       const q3 = r.primary_stats_ms.q3;
       const wMed = Math.max(2, sx(med) - pad.left);
-      const dots = (r.samples_ms || [])
-        .map(
-          (s) =>
-            `<circle cx="${sx(s)}" cy="${cy}" r="3.4" fill="${textCol}" fill-opacity="0.72" stroke="${isDark() ? '#0b1120' : '#ffffff'}" stroke-width="1"/>`,
-        )
+      const samples = r.samples_ms || [];
+      const dots = samples
+        .map((s, i) => {
+          const jitter =
+            samples.length > 1
+              ? ((i / (samples.length - 1)) - 0.5) * 9
+              : 0;
+          return `<circle class="repeat-dot" data-lib="${r.adapter_id}" data-repeat="${i + 1}" data-ms="${s}" cx="${sx(s)}" cy="${(cy + jitter).toFixed(1)}" r="3.6" fill="${textCol}" fill-opacity="0.78" stroke="${isDark() ? '#0f172a' : '#ffffff'}" stroke-width="1.2" style="cursor:pointer"/>`;
+        })
         .join('');
       return `
         <text x="${pad.left - 10}" y="${cy + 4}" text-anchor="end" fill="${textCol}" font-size="12" font-weight="600" font-family="var(--font-mono)">${r.adapter_id}</text>
-        <rect x="${pad.left}" y="${y + 7}" width="${wMed}" height="22" rx="5" fill="${color}" fill-opacity="0.28" stroke="${color}" stroke-width="1.5"/>
+        <rect x="${pad.left}" y="${y + 7}" width="${wMed}" height="22" rx="6" fill="${color}" fill-opacity="0.28" stroke="${color}" stroke-width="1.5"/>
         <line x1="${sx(q1)}" y1="${cy}" x2="${sx(q3)}" y2="${cy}" stroke="${color}" stroke-width="3"/>
         ${dots}
-        <text x="${sx(Math.max(med, r.primary_stats_ms.max)) + 8}" y="${cy + 4}" fill="${textCol}" font-size="11.5" font-weight="700" font-family="var(--font-mono)">${fmtMs(med)}</text>`;
+        <text x="${sx(Math.max(med, r.primary_stats_ms.max)) + 9}" y="${cy + 4}" fill="${textCol}" font-size="11.5" font-weight="700" font-family="var(--font-mono)">${fmtMs(med)}</text>`;
     })
     .join('');
 
-  document.getElementById('drillChart').innerHTML = `
+  const drillWrap = document.getElementById('drillChart');
+  drillWrap.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Distribution chart for ${spec.title}">
-      <line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${H - pad.bottom}" stroke="${gridCol}" stroke-width="1.5"/>
+      ${axisTicks}
       ${bars}
     </svg>`;
+
+  const drillTooltip = document.getElementById('drillTooltip');
+  const drillStage = drillWrap.parentElement;
+  for (const dot of drillWrap.querySelectorAll('.repeat-dot')) {
+    dot.addEventListener('mouseenter', (ev) => {
+      drillTooltip.innerHTML =
+        `<strong>${dot.dataset.lib}</strong> · Repeat #${dot.dataset.repeat}<br/>Measured: <strong>${fmtMs(Number(dot.dataset.ms))}</strong>`;
+      drillTooltip.hidden = false;
+      positionTooltip(ev, drillStage, drillTooltip);
+    });
+    dot.addEventListener('mousemove', (ev) => positionTooltip(ev, drillStage, drillTooltip));
+    dot.addEventListener('mouseleave', () => (drillTooltip.hidden = true));
+  }
 
   const baseSqlite3 = okRows.find((r) => r.adapter_id === 'sqlite3');
   const detailBody = rows
@@ -649,6 +1216,9 @@ function renderDrilldown() {
     <tbody>${detailBody}</tbody>`;
 }
 
+/* ===========================
+ * PLATFORMS & PRAGMA PARITY
+ * =========================== */
 function renderPlatformTable() {
   const { adapters } = state.data;
   const rows = Object.entries(adapters)
