@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>dart-sqlite-bench — Neutral AOT SQLite Benchmarks for Dart &amp; Flutter</title>
+  <meta
+    name="description"
+    content="Neutral, reproducible AOT benchmarks comparing sqlite3, sqflite_common_ffi, drift, sqlite_async, and resqlite on throughput, UI-thread jank, memory, and reactive streams."
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#">
+        <span class="brand-mark" aria-hidden="true">SQL</span>
+        <span class="brand-text">dart-sqlite-bench</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#pareto">UI Jank vs Speed</a>
+        <a href="#matrix">Matrix</a>
+        <a href="#drilldown">Drill-Down</a>
+        <a href="#platforms">Platforms</a>
+        <a
+          href="https://github.com/danReynolds/dart-sqlite-bench/blob/main/METHODOLOGY.md"
+          target="_blank"
+          rel="noopener"
+        >Methodology ↗</a>
+        <a
+          href="https://github.com/danReynolds/dart-sqlite-bench"
+          target="_blank"
+          rel="noopener"
+          class="gh-link"
+        >GitHub ↗</a>
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle color theme" title="Toggle light / dark theme">
+          ◐
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow">
+          <span class="pill pill-ok" id="parityPill">100% PRAGMA Parity Verified</span>
+          <span class="pill" id="modePill">Untraced AOT · Fresh Process · Interleaved</span>
+        </div>
+        <h1>Neutral AOT SQLite Benchmarks for Dart &amp; Flutter</h1>
+        <p class="subtitle">
+          Side-by-side throughput, main-isolate UI jank, peak memory, and reactive stream
+          measurements across <code>sqlite3</code>, <code>sqflite_common_ffi</code>,
+          <code>drift</code>, <code>sqlite_async</code>, and <code>resqlite</code>.
+          Maintainer adapter PRs welcome.
+        </p>
+      </div>
+      <div class="dataset-bar">
+        <label class="dataset-label" for="datasetSelect">Hardware snapshot</label>
+        <select id="datasetSelect" class="select"></select>
+        <div class="env-meta" id="envMeta"></div>
+      </div>
+    </section>
+
+    <section class="kpi-grid" id="kpiGrid" aria-label="Key takeaways"></section>
+
+    <section class="card" id="pareto">
+      <div class="section-head">
+        <div>
+          <h2>Throughput vs UI-Thread Jank (Flutter 60 / 120 fps)</h2>
+          <p class="section-desc">
+            5 × 25,000-row scans measured with a 4 ms main-isolate event-loop ticker.
+            <strong>Lower &amp; left is better</strong>; bubble area shows Peak Process RSS.
+            Crossing 16.6 ms drops a 60 fps frame; crossing 8.3 ms drops a 120 fps ProMotion frame.
+          </p>
+        </div>
+        <div class="legend" id="paretoLegend"></div>
+      </div>
+      <div class="chart-stage">
+        <div id="paretoChart" class="svg-wrap"></div>
+        <div id="paretoTooltip" class="tooltip" hidden></div>
+      </div>
+    </section>
+
+    <section class="card" id="matrix">
+      <div class="section-head">
+        <div>
+          <h2>Interactive Comparison Matrix</h2>
+          <p class="section-desc">
+            Click any workload row to inspect raw repeat distributions below. Cells are colored by
+            relative multiple against the chosen baseline (<code>1.00×</code> = baseline).
+          </p>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <div class="control-group">
+          <span class="control-label">Metric</span>
+          <div class="segmented" id="metricSwitch" role="group" aria-label="Metric">
+            <button type="button" data-metric="median" class="active">Median (ms)</button>
+            <button type="button" data-metric="rss">Peak RSS (MB)</button>
+            <button type="button" data-metric="cv">Stability (CV%)</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <span class="control-label">Baseline</span>
+          <div class="segmented" id="baselineSwitch" role="group" aria-label="Baseline">
+            <button type="button" data-baseline="fastest" class="active">Fastest overall</button>
+            <button type="button" data-baseline="fastest_async">Fastest async</button>
+            <button type="button" data-baseline="sqlite3">vs sqlite3 (sync)</button>
+            <button type="button" data-baseline="drift">vs drift</button>
+            <button type="button" data-baseline="sqflite_ffi">vs sqflite_ffi</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="matrix-table" id="matrixTable"></table>
+      </div>
+    </section>
+
+    <section class="card" id="drilldown">
+      <div class="section-head">
+        <div>
+          <h2 id="drillTitle">Per-Workload Drill-Down</h2>
+          <p class="section-desc" id="drillDesc"></p>
+        </div>
+      </div>
+      <div class="workload-tabs" id="workloadTabs" role="tablist"></div>
+      <div class="drill-layout">
+        <div class="drill-chart-panel">
+          <div class="chart-caption">
+            Median bar with <strong>IQR whisker</strong> and <strong>all individual AOT repeat dots</strong>
+            (no cherry-picking).
+          </div>
+          <div id="drillChart" class="svg-wrap"></div>
+        </div>
+        <div class="drill-table-panel">
+          <div class="table-scroll">
+            <table class="detail-table" id="drillTable"></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="platforms">
+      <div class="section-head">
+        <div>
+          <h2>Libraries, Verified PRAGMAs &amp; Platform Support</h2>
+          <p class="section-desc">
+            Every run queries <code>sqlite_version()</code> and live PRAGMAs before timing.
+            All adapters use identical WAL, synchronous, cache, temp-store, and foreign-key settings.
+          </p>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="detail-table" id="platformTable"></table>
+      </div>
+
+      <div class="repro-box">
+        <div class="repro-head">
+          <strong>Reproduce locally or submit an adapter PR</strong>
+          <button id="copyCmdBtn" class="btn-subtle" type="button">Copy commands</button>
+        </div>
+        <pre id="reproCmd"><code>git clone https://github.com/danReynolds/dart-sqlite-bench.git
+cd dart-sqlite-bench
+dart pub get
+dart test                                     # verifies PRAGMA parity &amp; correctness
+dart run bin/bench.dart --repeats=5           # compiles untraced AOT worker &amp; runs suite</code></pre>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>
+        MIT Licensed · Built for transparency across the Dart &amp; Flutter SQLite ecosystem.
+      </span>
+      <span>
+        <a href="https://github.com/danReynolds/dart-sqlite-bench/blob/main/METHODOLOGY.md" target="_blank" rel="noopener">Methodology</a>
+        ·
+        <a href="https://github.com/danReynolds/dart-sqlite-bench/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Adapter PR Guide</a>
+        ·
+        <a href="data/results.json" target="_blank" rel="noopener">Raw JSON</a>
+      </span>
+    </div>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

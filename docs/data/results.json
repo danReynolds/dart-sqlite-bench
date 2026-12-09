@@ -1,0 +1,2403 @@
+{
+  "schema": "dart_sqlite_bench.v1",
+  "environment": {
+    "os": "macos",
+    "os_version": "Version 27.2.1 (Build 26B131)",
+    "cpu": "Apple M1 Pro",
+    "cores": 10,
+    "dart_version": "3.14.0 (stable) (Wed Nov 4 16:28:39 2026 -0800) on \"macos_arm64\"",
+    "generated_at": "2026-12-08T21:54:38.382977Z"
+  },
+  "repeats": 5,
+  "smoke": false,
+  "adapters": {
+    "sqlite3": {
+      "adapter_id": "sqlite3",
+      "display_name": "sqlite3",
+      "execution_model": "sync (main isolate FFI)",
+      "supports_reactive": false,
+      "pragmas": {
+        "sqlite_version": "3.54.1",
+        "journal_mode": "wal",
+        "synchronous": 1,
+        "cache_size": -8192,
+        "page_size": 4096,
+        "temp_store": 2,
+        "temp_store_is_memory": true,
+        "foreign_keys": 1,
+        "matches_standard": true
+      },
+      "package_version": "3.9.3"
+    },
+    "sqflite_ffi": {
+      "adapter_id": "sqflite_ffi",
+      "display_name": "sqflite_common_ffi",
+      "execution_model": "async (single worker isolate)",
+      "supports_reactive": false,
+      "pragmas": {
+        "sqlite_version": "3.54.1",
+        "journal_mode": "wal",
+        "synchronous": 1,
+        "cache_size": -8192,
+        "page_size": 4096,
+        "temp_store": 2,
+        "temp_store_is_memory": true,
+        "foreign_keys": 1,
+        "matches_standard": true
+      },
+      "package_version": "2.4.7"
+    },
+    "drift": {
+      "adapter_id": "drift",
+      "display_name": "drift",
+      "execution_model": "async (background isolate)",
+      "supports_reactive": true,
+      "pragmas": {
+        "sqlite_version": "3.54.1",
+        "journal_mode": "wal",
+        "synchronous": 1,
+        "cache_size": -8192,
+        "page_size": 4096,
+        "temp_store": 2,
+        "temp_store_is_memory": true,
+        "foreign_keys": 1,
+        "matches_standard": true
+      },
+      "package_version": "2.35.4"
+    },
+    "sqlite_async": {
+      "adapter_id": "sqlite_async",
+      "display_name": "sqlite_async",
+      "execution_model": "async (Dart isolate pool)",
+      "supports_reactive": true,
+      "pragmas": {
+        "sqlite_version": "3.54.1",
+        "journal_mode": "wal",
+        "synchronous": 1,
+        "cache_size": -8192,
+        "page_size": 4096,
+        "temp_store": 2,
+        "temp_store_is_memory": true,
+        "foreign_keys": 1,
+        "matches_standard": true
+      },
+      "package_version": "0.14.8"
+    },
+    "resqlite": {
+      "adapter_id": "resqlite",
+      "display_name": "resqlite",
+      "execution_model": "async (native worker pool)",
+      "supports_reactive": true,
+      "pragmas": {
+        "sqlite_version": "3.53.2",
+        "journal_mode": "wal",
+        "synchronous": 1,
+        "cache_size": -8192,
+        "page_size": 4096,
+        "temp_store": 0,
+        "temp_store_is_memory": true,
+        "foreign_keys": 1,
+        "matches_standard": true
+      },
+      "package_version": "1.1.0"
+    }
+  },
+  "workloads": [
+    {
+      "id": "point_select_pk",
+      "title": "Point Select (1k PK lookups)",
+      "category": "read",
+      "description": "1,000 random primary-key lookups against a 5,000-row table.",
+      "unit": "ms",
+      "requires_reactive": false,
+      "is_jank_metric": false
+    },
+    {
+      "id": "range_scan_100",
+      "title": "Indexed Range Scan (200 × 100 rows)",
+      "category": "read",
+      "description": "200 indexed range scans returning 100 rows each.",
+      "unit": "ms",
+      "requires_reactive": false,
+      "is_jank_metric": false
+    },
+    {
+      "id": "batch_insert_10k",
+      "title": "Batch Insert (10k rows)",
+      "category": "write",
+      "description": "Insert 10,000 rows in a single batched transaction.",
+      "unit": "ms",
+      "requires_reactive": false,
+      "is_jank_metric": false
+    },
+    {
+      "id": "tx_single_inserts",
+      "title": "Individual Writes (200 commits)",
+      "category": "write",
+      "description": "200 sequential autocommit INSERT statements (WAL + bridge).",
+      "unit": "ms",
+      "requires_reactive": false,
+      "is_jank_metric": false
+    },
+    {
+      "id": "concurrent_reads_4x",
+      "title": "Concurrent Reads (4 × 250 lookups)",
+      "category": "concurrency",
+      "description": "4 concurrent Future.wait readers issuing 250 random PK lookups each.",
+      "unit": "ms",
+      "requires_reactive": false,
+      "is_jank_metric": false
+    },
+    {
+      "id": "mixed_rw_80_20",
+      "title": "Mixed Read/Write (80/20, 500 ops)",
+      "category": "mixed",
+      "description": "500 interleaved ops: 80% indexed reads, 20% row updates.",
+      "unit": "ms",
+      "requires_reactive": false,
+      "is_jank_metric": false
+    },
+    {
+      "id": "large_payload_scan",
+      "title": "Large Payload Scan (10 × 1 MB)",
+      "category": "payload",
+      "description": "10 scans of 1,000 rows × ~1 KB text payload (~10 MB total).",
+      "unit": "ms",
+      "requires_reactive": false,
+      "is_jank_metric": false
+    },
+    {
+      "id": "reactive_fanout",
+      "title": "Reactive Fanout (50 streams × 50 writes)",
+      "category": "reactive",
+      "description": "50 live watched PK queries updated by 50 targeted writes (end-to-end).",
+      "unit": "ms",
+      "requires_reactive": true,
+      "is_jank_metric": false
+    },
+    {
+      "id": "ui_jank_heavy_scan",
+      "title": "UI-Thread Max Stall (5 × 25k-row scan)",
+      "category": "ui_jank",
+      "description": "Max main-isolate event-loop stall (ms) during 5 heavy 25k-row scans (>16.6 ms drops a 60 fps Flutter frame).",
+      "unit": "ms",
+      "requires_reactive": false,
+      "is_jank_metric": true
+    }
+  ],
+  "results": {
+    "point_select_pk": [
+      {
+        "adapter_id": "sqlite3",
+        "display_name": "sqlite3",
+        "execution_model": "sync (main isolate FFI)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 2.372,
+          "max": 2.535,
+          "mean": 2.4604,
+          "median": 2.462,
+          "q1": 2.427,
+          "q3": 2.506,
+          "iqr": 0.07899999999999974,
+          "stddev": 0.06437623785217653,
+          "cv_percent": 2.61649479158578
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 2.372,
+          "max": 2.535,
+          "mean": 2.4604,
+          "median": 2.462,
+          "q1": 2.427,
+          "q3": 2.506,
+          "iqr": 0.07899999999999974,
+          "stddev": 0.06437623785217653,
+          "cv_percent": 2.61649479158578
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 20.96875,
+          "max": 21.0625,
+          "mean": 21.015625,
+          "median": 21.0,
+          "q1": 21.0,
+          "q3": 21.046875,
+          "iqr": 0.046875,
+          "stddev": 0.038273277230987154,
+          "cv_percent": 0.1821181964894556
+        },
+        "samples_ms": [
+          2.462,
+          2.372,
+          2.535,
+          2.506,
+          2.427
+        ]
+      },
+      {
+        "adapter_id": "sqflite_ffi",
+        "display_name": "sqflite_common_ffi",
+        "execution_model": "async (single worker isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 25.869,
+          "max": 32.296,
+          "mean": 29.1436,
+          "median": 28.986,
+          "q1": 27.994,
+          "q3": 30.573,
+          "iqr": 2.5790000000000006,
+          "stddev": 2.452051855079741,
+          "cv_percent": 8.413688957711955
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 25.869,
+          "max": 32.296,
+          "mean": 29.1436,
+          "median": 28.986,
+          "q1": 27.994,
+          "q3": 30.573,
+          "iqr": 2.5790000000000006,
+          "stddev": 2.452051855079741,
+          "cv_percent": 8.413688957711955
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 51.234375,
+          "max": 51.46875,
+          "mean": 51.371875,
+          "median": 51.375,
+          "q1": 51.375,
+          "q3": 51.40625,
+          "iqr": 0.03125,
+          "stddev": 0.08586644790021303,
+          "cv_percent": 0.16714680532920595
+        },
+        "samples_ms": [
+          32.296,
+          28.986,
+          27.994,
+          30.573,
+          25.869
+        ]
+      },
+      {
+        "adapter_id": "drift",
+        "display_name": "drift",
+        "execution_model": "async (background isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 21.423,
+          "max": 29.752,
+          "mean": 26.514,
+          "median": 29.109,
+          "q1": 23.072,
+          "q3": 29.214,
+          "iqr": 6.1419999999999995,
+          "stddev": 3.945703802872183,
+          "cv_percent": 14.881586342581969
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 21.423,
+          "max": 29.752,
+          "mean": 26.514,
+          "median": 29.109,
+          "q1": 23.072,
+          "q3": 29.214,
+          "iqr": 6.1419999999999995,
+          "stddev": 3.945703802872183,
+          "cv_percent": 14.881586342581969
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 30.96875,
+          "max": 31.515625,
+          "mean": 31.140625,
+          "median": 31.078125,
+          "q1": 31.015625,
+          "q3": 31.125,
+          "iqr": 0.109375,
+          "stddev": 0.21791133876533364,
+          "cv_percent": 0.6997654631701632
+        },
+        "samples_ms": [
+          29.109,
+          21.423,
+          29.752,
+          29.214,
+          23.072
+        ]
+      },
+      {
+        "adapter_id": "sqlite_async",
+        "display_name": "sqlite_async",
+        "execution_model": "async (Dart isolate pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 26.571,
+          "max": 45.213,
+          "mean": 31.4874,
+          "median": 28.563,
+          "q1": 27.61,
+          "q3": 29.48,
+          "iqr": 1.870000000000001,
+          "stddev": 7.748856128487611,
+          "cv_percent": 24.609387019847972
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 26.571,
+          "max": 45.213,
+          "mean": 31.4874,
+          "median": 28.563,
+          "q1": 27.61,
+          "q3": 29.48,
+          "iqr": 1.870000000000001,
+          "stddev": 7.748856128487611,
+          "cv_percent": 24.609387019847972
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 39.5,
+          "max": 39.765625,
+          "mean": 39.60625,
+          "median": 39.59375,
+          "q1": 39.578125,
+          "q3": 39.59375,
+          "iqr": 0.015625,
+          "stddev": 0.09720206884372369,
+          "cv_percent": 0.24542103542679167
+        },
+        "samples_ms": [
+          29.48,
+          28.563,
+          45.213,
+          27.61,
+          26.571
+        ]
+      },
+      {
+        "adapter_id": "resqlite",
+        "display_name": "resqlite",
+        "execution_model": "async (native worker pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 7.903,
+          "max": 9.156,
+          "mean": 8.5754,
+          "median": 8.432,
+          "q1": 8.281,
+          "q3": 9.105,
+          "iqr": 0.8239999999999998,
+          "stddev": 0.5424318390360215,
+          "cv_percent": 6.325440667910787
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 7.903,
+          "max": 9.156,
+          "mean": 8.5754,
+          "median": 8.432,
+          "q1": 8.281,
+          "q3": 9.105,
+          "iqr": 0.8239999999999998,
+          "stddev": 0.5424318390360215,
+          "cv_percent": 6.325440667910787
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 23.5625,
+          "max": 24.0625,
+          "mean": 23.709375,
+          "median": 23.640625,
+          "q1": 23.625,
+          "q3": 23.65625,
+          "iqr": 0.03125,
+          "stddev": 0.20058508169851516,
+          "cv_percent": 0.8460158975026342
+        },
+        "samples_ms": [
+          9.105,
+          9.156,
+          8.281,
+          8.432,
+          7.903
+        ]
+      }
+    ],
+    "range_scan_100": [
+      {
+        "adapter_id": "sqlite3",
+        "display_name": "sqlite3",
+        "execution_model": "sync (main isolate FFI)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 12.089,
+          "max": 12.771,
+          "mean": 12.483799999999999,
+          "median": 12.565,
+          "q1": 12.377,
+          "q3": 12.617,
+          "iqr": 0.2400000000000002,
+          "stddev": 0.26176936413568347,
+          "cv_percent": 2.09687245979336
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 12.089,
+          "max": 12.771,
+          "mean": 12.483799999999999,
+          "median": 12.565,
+          "q1": 12.377,
+          "q3": 12.617,
+          "iqr": 0.2400000000000002,
+          "stddev": 0.26176936413568347,
+          "cv_percent": 2.09687245979336
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 26.515625,
+          "max": 27.140625,
+          "mean": 26.665625,
+          "median": 26.546875,
+          "q1": 26.53125,
+          "q3": 26.59375,
+          "iqr": 0.0625,
+          "stddev": 0.26713723942479456,
+          "cv_percent": 1.0018037808031672
+        },
+        "samples_ms": [
+          12.771,
+          12.565,
+          12.617,
+          12.377,
+          12.089
+        ]
+      },
+      {
+        "adapter_id": "sqflite_ffi",
+        "display_name": "sqflite_common_ffi",
+        "execution_model": "async (single worker isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 20.574,
+          "max": 22.651,
+          "mean": 21.1214,
+          "median": 20.808,
+          "q1": 20.683,
+          "q3": 20.891,
+          "iqr": 0.2079999999999984,
+          "stddev": 0.8635422977480602,
+          "cv_percent": 4.0884709240299415
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 20.574,
+          "max": 22.651,
+          "mean": 21.1214,
+          "median": 20.808,
+          "q1": 20.683,
+          "q3": 20.891,
+          "iqr": 0.2079999999999984,
+          "stddev": 0.8635422977480602,
+          "cv_percent": 4.0884709240299415
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 49.34375,
+          "max": 49.578125,
+          "mean": 49.490625,
+          "median": 49.515625,
+          "q1": 49.453125,
+          "q3": 49.5625,
+          "iqr": 0.109375,
+          "stddev": 0.09542769677876543,
+          "cv_percent": 0.1928197447067307
+        },
+        "samples_ms": [
+          20.891,
+          22.651,
+          20.683,
+          20.808,
+          20.574
+        ]
+      },
+      {
+        "adapter_id": "drift",
+        "display_name": "drift",
+        "execution_model": "async (background isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 21.628,
+          "max": 24.54,
+          "mean": 22.4654,
+          "median": 22.213,
+          "q1": 21.674,
+          "q3": 22.272,
+          "iqr": 0.597999999999999,
+          "stddev": 1.1971452710510948,
+          "cv_percent": 5.32884022118945
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 21.628,
+          "max": 24.54,
+          "mean": 22.4654,
+          "median": 22.213,
+          "q1": 21.674,
+          "q3": 22.272,
+          "iqr": 0.597999999999999,
+          "stddev": 1.1971452710510948,
+          "cv_percent": 5.32884022118945
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 36.609375,
+          "max": 36.9375,
+          "mean": 36.775,
+          "median": 36.75,
+          "q1": 36.71875,
+          "q3": 36.859375,
+          "iqr": 0.140625,
+          "stddev": 0.12722626866138925,
+          "cv_percent": 0.34595858235591914
+        },
+        "samples_ms": [
+          22.213,
+          22.272,
+          21.674,
+          24.54,
+          21.628
+        ]
+      },
+      {
+        "adapter_id": "sqlite_async",
+        "display_name": "sqlite_async",
+        "execution_model": "async (Dart isolate pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 18.703,
+          "max": 19.521,
+          "mean": 19.1684,
+          "median": 19.129,
+          "q1": 19.053,
+          "q3": 19.436,
+          "iqr": 0.3829999999999991,
+          "stddev": 0.326880406265044,
+          "cv_percent": 1.7053087699810314
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 18.703,
+          "max": 19.521,
+          "mean": 19.1684,
+          "median": 19.129,
+          "q1": 19.053,
+          "q3": 19.436,
+          "iqr": 0.3829999999999991,
+          "stddev": 0.326880406265044,
+          "cv_percent": 1.7053087699810314
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 35.40625,
+          "max": 35.640625,
+          "mean": 35.50625,
+          "median": 35.5,
+          "q1": 35.421875,
+          "q3": 35.5625,
+          "iqr": 0.140625,
+          "stddev": 0.09795267511660924,
+          "cv_percent": 0.27587445905047486
+        },
+        "samples_ms": [
+          19.521,
+          19.053,
+          19.129,
+          19.436,
+          18.703
+        ]
+      },
+      {
+        "adapter_id": "resqlite",
+        "display_name": "resqlite",
+        "execution_model": "async (native worker pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 7.43,
+          "max": 8.387,
+          "mean": 7.687,
+          "median": 7.491,
+          "q1": 7.44,
+          "q3": 7.687,
+          "iqr": 0.2469999999999999,
+          "stddev": 0.40480674401496847,
+          "cv_percent": 5.266121295888753
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 7.43,
+          "max": 8.387,
+          "mean": 7.687,
+          "median": 7.491,
+          "q1": 7.44,
+          "q3": 7.687,
+          "iqr": 0.2469999999999999,
+          "stddev": 0.40480674401496847,
+          "cv_percent": 5.266121295888753
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 23.40625,
+          "max": 24.609375,
+          "mean": 24.00625,
+          "median": 23.84375,
+          "q1": 23.75,
+          "q3": 24.421875,
+          "iqr": 0.671875,
+          "stddev": 0.49713534845904894,
+          "cv_percent": 2.0708579993087173
+        },
+        "samples_ms": [
+          7.43,
+          7.491,
+          7.687,
+          8.387,
+          7.44
+        ]
+      }
+    ],
+    "batch_insert_10k": [
+      {
+        "adapter_id": "sqlite3",
+        "display_name": "sqlite3",
+        "execution_model": "sync (main isolate FFI)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 5.592,
+          "max": 6.254,
+          "mean": 5.796200000000001,
+          "median": 5.761,
+          "q1": 5.604,
+          "q3": 5.77,
+          "iqr": 0.16599999999999948,
+          "stddev": 0.2693254536801153,
+          "cv_percent": 4.64658662020143
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 5.592,
+          "max": 6.254,
+          "mean": 5.796200000000001,
+          "median": 5.761,
+          "q1": 5.604,
+          "q3": 5.77,
+          "iqr": 0.16599999999999948,
+          "stddev": 0.2693254536801153,
+          "cv_percent": 4.64658662020143
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 21.875,
+          "max": 21.9375,
+          "mean": 21.903125,
+          "median": 21.90625,
+          "q1": 21.875,
+          "q3": 21.921875,
+          "iqr": 0.046875,
+          "stddev": 0.02795084971874737,
+          "cv_percent": 0.12761124140389726
+        },
+        "samples_ms": [
+          5.761,
+          5.77,
+          6.254,
+          5.604,
+          5.592
+        ]
+      },
+      {
+        "adapter_id": "sqflite_ffi",
+        "display_name": "sqflite_common_ffi",
+        "execution_model": "async (single worker isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 28.703,
+          "max": 34.868,
+          "mean": 30.8604,
+          "median": 30.253,
+          "q1": 29.199,
+          "q3": 31.279,
+          "iqr": 2.0799999999999983,
+          "stddev": 2.4504919506091025,
+          "cv_percent": 7.940570927820452
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 28.703,
+          "max": 34.868,
+          "mean": 30.8604,
+          "median": 30.253,
+          "q1": 29.199,
+          "q3": 31.279,
+          "iqr": 2.0799999999999983,
+          "stddev": 2.4504919506091025,
+          "cv_percent": 7.940570927820452
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 48.0,
+          "max": 48.15625,
+          "mean": 48.10625,
+          "median": 48.125,
+          "q1": 48.09375,
+          "q3": 48.15625,
+          "iqr": 0.0625,
+          "stddev": 0.06480137922914914,
+          "cv_percent": 0.13470469893028272
+        },
+        "samples_ms": [
+          29.199,
+          34.868,
+          31.279,
+          30.253,
+          28.703
+        ]
+      },
+      {
+        "adapter_id": "drift",
+        "display_name": "drift",
+        "execution_model": "async (background isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 7.333,
+          "max": 7.722,
+          "mean": 7.5634,
+          "median": 7.651,
+          "q1": 7.407,
+          "q3": 7.704,
+          "iqr": 0.2969999999999997,
+          "stddev": 0.1803754417874007,
+          "cv_percent": 2.384845992376454
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 7.333,
+          "max": 7.722,
+          "mean": 7.5634,
+          "median": 7.651,
+          "q1": 7.407,
+          "q3": 7.704,
+          "iqr": 0.2969999999999997,
+          "stddev": 0.1803754417874007,
+          "cv_percent": 2.384845992376454
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 24.53125,
+          "max": 24.71875,
+          "mean": 24.5875,
+          "median": 24.5625,
+          "q1": 24.546875,
+          "q3": 24.578125,
+          "iqr": 0.03125,
+          "stddev": 0.0754219899134198,
+          "cv_percent": 0.3067493234912855
+        },
+        "samples_ms": [
+          7.407,
+          7.704,
+          7.651,
+          7.722,
+          7.333
+        ]
+      },
+      {
+        "adapter_id": "sqlite_async",
+        "display_name": "sqlite_async",
+        "execution_model": "async (Dart isolate pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 7.406,
+          "max": 8.137,
+          "mean": 7.8222000000000005,
+          "median": 7.84,
+          "q1": 7.61,
+          "q3": 8.118,
+          "iqr": 0.508,
+          "stddev": 0.3182627845036239,
+          "cv_percent": 4.068711928915444
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 7.406,
+          "max": 8.137,
+          "mean": 7.8222000000000005,
+          "median": 7.84,
+          "q1": 7.61,
+          "q3": 8.118,
+          "iqr": 0.508,
+          "stddev": 0.3182627845036239,
+          "cv_percent": 4.068711928915444
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 25.578125,
+          "max": 25.6875,
+          "mean": 25.6125,
+          "median": 25.59375,
+          "q1": 25.578125,
+          "q3": 25.625,
+          "iqr": 0.046875,
+          "stddev": 0.04608712876172695,
+          "cv_percent": 0.17993998540449763
+        },
+        "samples_ms": [
+          7.84,
+          8.137,
+          8.118,
+          7.406,
+          7.61
+        ]
+      },
+      {
+        "adapter_id": "resqlite",
+        "display_name": "resqlite",
+        "execution_model": "async (native worker pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 6.674,
+          "max": 7.656,
+          "mean": 6.986400000000001,
+          "median": 6.698,
+          "q1": 6.685,
+          "q3": 7.219,
+          "iqr": 0.5340000000000007,
+          "stddev": 0.4399082858960489,
+          "cv_percent": 6.29663755147213
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 6.674,
+          "max": 7.656,
+          "mean": 6.986400000000001,
+          "median": 6.698,
+          "q1": 6.685,
+          "q3": 7.219,
+          "iqr": 0.5340000000000007,
+          "stddev": 0.4399082858960489,
+          "cv_percent": 6.29663755147213
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 26.078125,
+          "max": 26.4375,
+          "mean": 26.25,
+          "median": 26.3125,
+          "q1": 26.109375,
+          "q3": 26.3125,
+          "iqr": 0.203125,
+          "stddev": 0.15189236011893423,
+          "cv_percent": 0.5786375623578447
+        },
+        "samples_ms": [
+          6.685,
+          6.698,
+          7.219,
+          7.656,
+          6.674
+        ]
+      }
+    ],
+    "tx_single_inserts": [
+      {
+        "adapter_id": "sqlite3",
+        "display_name": "sqlite3",
+        "execution_model": "sync (main isolate FFI)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 2.639,
+          "max": 5.208,
+          "mean": 3.5298000000000003,
+          "median": 3.28,
+          "q1": 2.701,
+          "q3": 3.821,
+          "iqr": 1.12,
+          "stddev": 1.0540382820372325,
+          "cv_percent": 29.861133266395612
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 2.639,
+          "max": 5.208,
+          "mean": 3.5298000000000003,
+          "median": 3.28,
+          "q1": 2.701,
+          "q3": 3.821,
+          "iqr": 1.12,
+          "stddev": 1.0540382820372325,
+          "cv_percent": 29.861133266395612
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 17.9375,
+          "max": 18.0,
+          "mean": 17.9625,
+          "median": 17.96875,
+          "q1": 17.9375,
+          "q3": 17.96875,
+          "iqr": 0.03125,
+          "stddev": 0.02614562582918986,
+          "cv_percent": 0.14555671999548983
+        },
+        "samples_ms": [
+          3.821,
+          5.208,
+          3.28,
+          2.701,
+          2.639
+        ]
+      },
+      {
+        "adapter_id": "sqflite_ffi",
+        "display_name": "sqflite_common_ffi",
+        "execution_model": "async (single worker isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 7.6,
+          "max": 10.217,
+          "mean": 8.733799999999999,
+          "median": 8.353,
+          "q1": 7.792,
+          "q3": 9.707,
+          "iqr": 1.915000000000001,
+          "stddev": 1.1688133726134387,
+          "cv_percent": 13.382644125276958
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 7.6,
+          "max": 10.217,
+          "mean": 8.733799999999999,
+          "median": 8.353,
+          "q1": 7.792,
+          "q3": 9.707,
+          "iqr": 1.915000000000001,
+          "stddev": 1.1688133726134387,
+          "cv_percent": 13.382644125276958
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 21.046875,
+          "max": 21.203125,
+          "mean": 21.1375,
+          "median": 21.15625,
+          "q1": 21.109375,
+          "q3": 21.171875,
+          "iqr": 0.0625,
+          "stddev": 0.06091746465505603,
+          "cv_percent": 0.28819616631605455
+        },
+        "samples_ms": [
+          7.6,
+          10.217,
+          8.353,
+          9.707,
+          7.792
+        ]
+      },
+      {
+        "adapter_id": "drift",
+        "display_name": "drift",
+        "execution_model": "async (background isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 7.61,
+          "max": 8.603,
+          "mean": 8.0394,
+          "median": 7.961,
+          "q1": 7.666,
+          "q3": 8.357,
+          "iqr": 0.690999999999999,
+          "stddev": 0.4325717281561518,
+          "cv_percent": 5.380646915891133
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 7.61,
+          "max": 8.603,
+          "mean": 8.0394,
+          "median": 7.961,
+          "q1": 7.666,
+          "q3": 8.357,
+          "iqr": 0.690999999999999,
+          "stddev": 0.4325717281561518,
+          "cv_percent": 5.380646915891133
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 20.5,
+          "max": 20.640625,
+          "mean": 20.54375,
+          "median": 20.53125,
+          "q1": 20.5,
+          "q3": 20.546875,
+          "iqr": 0.046875,
+          "stddev": 0.05783361101038046,
+          "cv_percent": 0.28151438277033386
+        },
+        "samples_ms": [
+          7.61,
+          7.666,
+          8.357,
+          8.603,
+          7.961
+        ]
+      },
+      {
+        "adapter_id": "sqlite_async",
+        "display_name": "sqlite_async",
+        "execution_model": "async (Dart isolate pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 8.058,
+          "max": 8.809,
+          "mean": 8.419199999999998,
+          "median": 8.434,
+          "q1": 8.33,
+          "q3": 8.465,
+          "iqr": 0.1349999999999998,
+          "stddev": 0.27050083179169687,
+          "cv_percent": 3.212904216454021
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 8.058,
+          "max": 8.809,
+          "mean": 8.419199999999998,
+          "median": 8.434,
+          "q1": 8.33,
+          "q3": 8.465,
+          "iqr": 0.1349999999999998,
+          "stddev": 0.27050083179169687,
+          "cv_percent": 3.212904216454021
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 21.390625,
+          "max": 21.46875,
+          "mean": 21.425,
+          "median": 21.421875,
+          "q1": 21.421875,
+          "q3": 21.421875,
+          "iqr": 0.0,
+          "stddev": 0.027950849718747367,
+          "cv_percent": 0.13045904186113122
+        },
+        "samples_ms": [
+          8.434,
+          8.465,
+          8.058,
+          8.33,
+          8.809
+        ]
+      },
+      {
+        "adapter_id": "resqlite",
+        "display_name": "resqlite",
+        "execution_model": "async (native worker pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 4.534,
+          "max": 5.399,
+          "mean": 4.9222,
+          "median": 4.91,
+          "q1": 4.646,
+          "q3": 5.122,
+          "iqr": 0.476,
+          "stddev": 0.3515653566550607,
+          "cv_percent": 7.142443554814122
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 4.534,
+          "max": 5.399,
+          "mean": 4.9222,
+          "median": 4.91,
+          "q1": 4.646,
+          "q3": 5.122,
+          "iqr": 0.476,
+          "stddev": 0.3515653566550607,
+          "cv_percent": 7.142443554814122
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 20.625,
+          "max": 20.6875,
+          "mean": 20.659375,
+          "median": 20.65625,
+          "q1": 20.640625,
+          "q3": 20.6875,
+          "iqr": 0.046875,
+          "stddev": 0.02795084971874737,
+          "cv_percent": 0.13529378172741124
+        },
+        "samples_ms": [
+          4.534,
+          5.399,
+          4.91,
+          4.646,
+          5.122
+        ]
+      }
+    ],
+    "concurrent_reads_4x": [
+      {
+        "adapter_id": "sqlite3",
+        "display_name": "sqlite3",
+        "execution_model": "sync (main isolate FFI)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 2.448,
+          "max": 2.643,
+          "mean": 2.5286,
+          "median": 2.486,
+          "q1": 2.466,
+          "q3": 2.6,
+          "iqr": 0.1339999999999999,
+          "stddev": 0.0871997706419001,
+          "cv_percent": 3.4485395334137503
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 2.448,
+          "max": 2.643,
+          "mean": 2.5286,
+          "median": 2.486,
+          "q1": 2.466,
+          "q3": 2.6,
+          "iqr": 0.1339999999999999,
+          "stddev": 0.0871997706419001,
+          "cv_percent": 3.4485395334137503
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 20.96875,
+          "max": 21.09375,
+          "mean": 21.034375,
+          "median": 21.0625,
+          "q1": 20.984375,
+          "q3": 21.0625,
+          "iqr": 0.078125,
+          "stddev": 0.054575778739290565,
+          "cv_percent": 0.25945994943653217
+        },
+        "samples_ms": [
+          2.6,
+          2.466,
+          2.643,
+          2.448,
+          2.486
+        ]
+      },
+      {
+        "adapter_id": "sqflite_ffi",
+        "display_name": "sqflite_common_ffi",
+        "execution_model": "async (single worker isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 20.241,
+          "max": 24.625,
+          "mean": 22.061799999999998,
+          "median": 21.48,
+          "q1": 20.997,
+          "q3": 22.966,
+          "iqr": 1.9690000000000012,
+          "stddev": 1.7446471563041053,
+          "cv_percent": 7.908000055771086
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 20.241,
+          "max": 24.625,
+          "mean": 22.061799999999998,
+          "median": 21.48,
+          "q1": 20.997,
+          "q3": 22.966,
+          "iqr": 1.9690000000000012,
+          "stddev": 1.7446471563041053,
+          "cv_percent": 7.908000055771086
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 50.671875,
+          "max": 50.84375,
+          "mean": 50.75625,
+          "median": 50.765625,
+          "q1": 50.71875,
+          "q3": 50.78125,
+          "iqr": 0.0625,
+          "stddev": 0.06498948232214194,
+          "cv_percent": 0.1280423244864267
+        },
+        "samples_ms": [
+          22.966,
+          20.241,
+          24.625,
+          21.48,
+          20.997
+        ]
+      },
+      {
+        "adapter_id": "drift",
+        "display_name": "drift",
+        "execution_model": "async (background isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 12.219,
+          "max": 18.756,
+          "mean": 14.4148,
+          "median": 13.909,
+          "q1": 13.202,
+          "q3": 13.988,
+          "iqr": 0.7859999999999996,
+          "stddev": 2.528657291923918,
+          "cv_percent": 17.54209071179564
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 12.219,
+          "max": 18.756,
+          "mean": 14.4148,
+          "median": 13.909,
+          "q1": 13.202,
+          "q3": 13.988,
+          "iqr": 0.7859999999999996,
+          "stddev": 2.528657291923918,
+          "cv_percent": 17.54209071179564
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 30.59375,
+          "max": 31.0,
+          "mean": 30.859375,
+          "median": 30.90625,
+          "q1": 30.8125,
+          "q3": 30.984375,
+          "iqr": 0.171875,
+          "stddev": 0.1660960283239789,
+          "cv_percent": 0.5382352310245393
+        },
+        "samples_ms": [
+          18.756,
+          13.202,
+          13.909,
+          12.219,
+          13.988
+        ]
+      },
+      {
+        "adapter_id": "sqlite_async",
+        "display_name": "sqlite_async",
+        "execution_model": "async (Dart isolate pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 14.811,
+          "max": 18.992,
+          "mean": 16.910800000000002,
+          "median": 17.697,
+          "q1": 14.958,
+          "q3": 18.096,
+          "iqr": 3.138,
+          "stddev": 1.9089781821697176,
+          "cv_percent": 11.288514926376738
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 14.811,
+          "max": 18.992,
+          "mean": 16.910800000000002,
+          "median": 17.697,
+          "q1": 14.958,
+          "q3": 18.096,
+          "iqr": 3.138,
+          "stddev": 1.9089781821697176,
+          "cv_percent": 11.288514926376738
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 39.03125,
+          "max": 39.953125,
+          "mean": 39.521875,
+          "median": 39.5625,
+          "q1": 39.265625,
+          "q3": 39.796875,
+          "iqr": 0.53125,
+          "stddev": 0.37736882033694835,
+          "cv_percent": 0.9548353167377517
+        },
+        "samples_ms": [
+          18.992,
+          17.697,
+          18.096,
+          14.958,
+          14.811
+        ]
+      },
+      {
+        "adapter_id": "resqlite",
+        "display_name": "resqlite",
+        "execution_model": "async (native worker pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 8.306,
+          "max": 9.608,
+          "mean": 9.056400000000002,
+          "median": 9.169,
+          "q1": 8.742,
+          "q3": 9.457,
+          "iqr": 0.7149999999999999,
+          "stddev": 0.5337061925816493,
+          "cv_percent": 5.893138472037998
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 8.306,
+          "max": 9.608,
+          "mean": 9.056400000000002,
+          "median": 9.169,
+          "q1": 8.742,
+          "q3": 9.457,
+          "iqr": 0.7149999999999999,
+          "stddev": 0.5337061925816493,
+          "cv_percent": 5.893138472037998
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 25.734375,
+          "max": 26.828125,
+          "mean": 26.209375,
+          "median": 26.265625,
+          "q1": 25.859375,
+          "q3": 26.359375,
+          "iqr": 0.5,
+          "stddev": 0.4349254605676701,
+          "cv_percent": 1.659427058324245
+        },
+        "samples_ms": [
+          8.742,
+          9.608,
+          9.457,
+          9.169,
+          8.306
+        ]
+      }
+    ],
+    "mixed_rw_80_20": [
+      {
+        "adapter_id": "sqlite3",
+        "display_name": "sqlite3",
+        "execution_model": "sync (main isolate FFI)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 4.08,
+          "max": 4.781,
+          "mean": 4.5138,
+          "median": 4.611,
+          "q1": 4.317,
+          "q3": 4.78,
+          "iqr": 0.4630000000000001,
+          "stddev": 0.30766003965416105,
+          "cv_percent": 6.81598740870577
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 4.08,
+          "max": 4.781,
+          "mean": 4.5138,
+          "median": 4.611,
+          "q1": 4.317,
+          "q3": 4.78,
+          "iqr": 0.4630000000000001,
+          "stddev": 0.30766003965416105,
+          "cv_percent": 6.81598740870577
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 20.96875,
+          "max": 21.046875,
+          "mean": 21.025,
+          "median": 21.046875,
+          "q1": 21.015625,
+          "q3": 21.046875,
+          "iqr": 0.03125,
+          "stddev": 0.03423265984407288,
+          "cv_percent": 0.16281883397894356
+        },
+        "samples_ms": [
+          4.611,
+          4.78,
+          4.781,
+          4.317,
+          4.08
+        ]
+      },
+      {
+        "adapter_id": "sqflite_ffi",
+        "display_name": "sqflite_common_ffi",
+        "execution_model": "async (single worker isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 15.784,
+          "max": 18.292,
+          "mean": 16.846600000000002,
+          "median": 16.722,
+          "q1": 16.637,
+          "q3": 16.798,
+          "iqr": 0.1609999999999978,
+          "stddev": 0.9055549679616366,
+          "cv_percent": 5.375298089594556
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 15.784,
+          "max": 18.292,
+          "mean": 16.846600000000002,
+          "median": 16.722,
+          "q1": 16.637,
+          "q3": 16.798,
+          "iqr": 0.1609999999999978,
+          "stddev": 0.9055549679616366,
+          "cv_percent": 5.375298089594556
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 39.859375,
+          "max": 40.03125,
+          "mean": 39.9625,
+          "median": 39.984375,
+          "q1": 39.9375,
+          "q3": 40.0,
+          "iqr": 0.0625,
+          "stddev": 0.06684140511314825,
+          "cv_percent": 0.1672603193322446
+        },
+        "samples_ms": [
+          15.784,
+          16.637,
+          16.798,
+          16.722,
+          18.292
+        ]
+      },
+      {
+        "adapter_id": "drift",
+        "display_name": "drift",
+        "execution_model": "async (background isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 15.514,
+          "max": 18.937,
+          "mean": 16.8506,
+          "median": 16.0,
+          "q1": 15.83,
+          "q3": 17.972,
+          "iqr": 2.1420000000000012,
+          "stddev": 1.5134602076037555,
+          "cv_percent": 8.981639868038856
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 15.514,
+          "max": 18.937,
+          "mean": 16.8506,
+          "median": 16.0,
+          "q1": 15.83,
+          "q3": 17.972,
+          "iqr": 2.1420000000000012,
+          "stddev": 1.5134602076037555,
+          "cv_percent": 8.981639868038856
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 30.4375,
+          "max": 30.71875,
+          "mean": 30.575,
+          "median": 30.609375,
+          "q1": 30.484375,
+          "q3": 30.625,
+          "iqr": 0.140625,
+          "stddev": 0.1134293213305096,
+          "cv_percent": 0.37098715071303223
+        },
+        "samples_ms": [
+          17.972,
+          16.0,
+          15.514,
+          18.937,
+          15.83
+        ]
+      },
+      {
+        "adapter_id": "sqlite_async",
+        "display_name": "sqlite_async",
+        "execution_model": "async (Dart isolate pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 17.874,
+          "max": 21.076,
+          "mean": 19.194799999999997,
+          "median": 18.611,
+          "q1": 18.331,
+          "q3": 20.082,
+          "iqr": 1.7510000000000012,
+          "stddev": 1.337677352727481,
+          "cv_percent": 6.968956971302026
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 17.874,
+          "max": 21.076,
+          "mean": 19.194799999999997,
+          "median": 18.611,
+          "q1": 18.331,
+          "q3": 20.082,
+          "iqr": 1.7510000000000012,
+          "stddev": 1.337677352727481,
+          "cv_percent": 6.968956971302026
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 28.8125,
+          "max": 29.375,
+          "mean": 29.08125,
+          "median": 28.984375,
+          "q1": 28.90625,
+          "q3": 29.328125,
+          "iqr": 0.421875,
+          "stddev": 0.2546922928996871,
+          "cv_percent": 0.875795548333332
+        },
+        "samples_ms": [
+          18.611,
+          21.076,
+          17.874,
+          20.082,
+          18.331
+        ]
+      },
+      {
+        "adapter_id": "resqlite",
+        "display_name": "resqlite",
+        "execution_model": "async (native worker pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 8.313,
+          "max": 30.872,
+          "mean": 13.7764,
+          "median": 9.412,
+          "q1": 8.459,
+          "q3": 11.826,
+          "iqr": 3.367000000000001,
+          "stddev": 9.659646334105611,
+          "cv_percent": 70.1173480307309
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 8.313,
+          "max": 30.872,
+          "mean": 13.7764,
+          "median": 9.412,
+          "q1": 8.459,
+          "q3": 11.826,
+          "iqr": 3.367000000000001,
+          "stddev": 9.659646334105611,
+          "cv_percent": 70.1173480307309
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 22.390625,
+          "max": 23.421875,
+          "mean": 23.146875,
+          "median": 23.296875,
+          "q1": 23.28125,
+          "q3": 23.34375,
+          "iqr": 0.0625,
+          "stddev": 0.42627909541461206,
+          "cv_percent": 1.8416269816751163
+        },
+        "samples_ms": [
+          30.872,
+          11.826,
+          8.459,
+          9.412,
+          8.313
+        ]
+      }
+    ],
+    "large_payload_scan": [
+      {
+        "adapter_id": "sqlite3",
+        "display_name": "sqlite3",
+        "execution_model": "sync (main isolate FFI)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 9.562,
+          "max": 10.242,
+          "mean": 9.8542,
+          "median": 9.857,
+          "q1": 9.611,
+          "q3": 9.999,
+          "iqr": 0.3879999999999999,
+          "stddev": 0.2810208177342031,
+          "cv_percent": 2.8517872352317095
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 9.562,
+          "max": 10.242,
+          "mean": 9.8542,
+          "median": 9.857,
+          "q1": 9.611,
+          "q3": 9.999,
+          "iqr": 0.3879999999999999,
+          "stddev": 0.2810208177342031,
+          "cv_percent": 2.8517872352317095
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 34.0625,
+          "max": 34.09375,
+          "mean": 34.078125,
+          "median": 34.078125,
+          "q1": 34.0625,
+          "q3": 34.09375,
+          "iqr": 0.03125,
+          "stddev": 0.015625,
+          "cv_percent": 0.04585052728106373
+        },
+        "samples_ms": [
+          10.242,
+          9.999,
+          9.857,
+          9.611,
+          9.562
+        ]
+      },
+      {
+        "adapter_id": "sqflite_ffi",
+        "display_name": "sqflite_common_ffi",
+        "execution_model": "async (single worker isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 11.015,
+          "max": 11.832,
+          "mean": 11.310199999999998,
+          "median": 11.235,
+          "q1": 11.169,
+          "q3": 11.3,
+          "iqr": 0.13100000000000023,
+          "stddev": 0.3102880919403774,
+          "cv_percent": 2.7434359422501586
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 11.015,
+          "max": 11.832,
+          "mean": 11.310199999999998,
+          "median": 11.235,
+          "q1": 11.169,
+          "q3": 11.3,
+          "iqr": 0.13100000000000023,
+          "stddev": 0.3102880919403774,
+          "cv_percent": 2.7434359422501586
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 39.703125,
+          "max": 40.234375,
+          "mean": 39.871875,
+          "median": 39.828125,
+          "q1": 39.75,
+          "q3": 39.84375,
+          "iqr": 0.09375,
+          "stddev": 0.2106189724656827,
+          "cv_percent": 0.5282394481465512
+        },
+        "samples_ms": [
+          11.3,
+          11.235,
+          11.832,
+          11.015,
+          11.169
+        ]
+      },
+      {
+        "adapter_id": "drift",
+        "display_name": "drift",
+        "execution_model": "async (background isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 11.711,
+          "max": 13.207,
+          "mean": 12.2606,
+          "median": 12.153,
+          "q1": 12.061,
+          "q3": 12.171,
+          "iqr": 0.10999999999999943,
+          "stddev": 0.5606200139131676,
+          "cv_percent": 4.572533268462943
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 11.711,
+          "max": 13.207,
+          "mean": 12.2606,
+          "median": 12.153,
+          "q1": 12.061,
+          "q3": 12.171,
+          "iqr": 0.10999999999999943,
+          "stddev": 0.5606200139131676,
+          "cv_percent": 4.572533268462943
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 36.984375,
+          "max": 37.15625,
+          "mean": 37.05625,
+          "median": 37.015625,
+          "q1": 37.0,
+          "q3": 37.125,
+          "iqr": 0.125,
+          "stddev": 0.07859235212474557,
+          "cv_percent": 0.21208932939718825
+        },
+        "samples_ms": [
+          12.061,
+          11.711,
+          12.153,
+          13.207,
+          12.171
+        ]
+      },
+      {
+        "adapter_id": "sqlite_async",
+        "display_name": "sqlite_async",
+        "execution_model": "async (Dart isolate pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 11.301,
+          "max": 11.889,
+          "mean": 11.634799999999998,
+          "median": 11.717,
+          "q1": 11.485,
+          "q3": 11.782,
+          "iqr": 0.2970000000000006,
+          "stddev": 0.23817262647080156,
+          "cv_percent": 2.0470710839103514
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 11.301,
+          "max": 11.889,
+          "mean": 11.634799999999998,
+          "median": 11.717,
+          "q1": 11.485,
+          "q3": 11.782,
+          "iqr": 0.2970000000000006,
+          "stddev": 0.23817262647080156,
+          "cv_percent": 2.0470710839103514
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 40.703125,
+          "max": 40.84375,
+          "mean": 40.784375,
+          "median": 40.8125,
+          "q1": 40.75,
+          "q3": 40.8125,
+          "iqr": 0.0625,
+          "stddev": 0.056768444139327974,
+          "cv_percent": 0.1391916491041679
+        },
+        "samples_ms": [
+          11.889,
+          11.717,
+          11.485,
+          11.782,
+          11.301
+        ]
+      },
+      {
+        "adapter_id": "resqlite",
+        "display_name": "resqlite",
+        "execution_model": "async (native worker pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 2.388,
+          "max": 2.466,
+          "mean": 2.4206000000000003,
+          "median": 2.405,
+          "q1": 2.394,
+          "q3": 2.45,
+          "iqr": 0.05600000000000005,
+          "stddev": 0.0351397211144313,
+          "cv_percent": 1.4516946672077706
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 2.388,
+          "max": 2.466,
+          "mean": 2.4206000000000003,
+          "median": 2.405,
+          "q1": 2.394,
+          "q3": 2.45,
+          "iqr": 0.05600000000000005,
+          "stddev": 0.0351397211144313,
+          "cv_percent": 1.4516946672077706
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 32.5,
+          "max": 32.515625,
+          "mean": 32.50625,
+          "median": 32.5,
+          "q1": 32.5,
+          "q3": 32.515625,
+          "iqr": 0.015625,
+          "stddev": 0.00855816496101822,
+          "cv_percent": 0.026327752235395407
+        },
+        "samples_ms": [
+          2.466,
+          2.394,
+          2.45,
+          2.405,
+          2.388
+        ]
+      }
+    ],
+    "reactive_fanout": [
+      {
+        "adapter_id": "sqlite3",
+        "display_name": "sqlite3",
+        "execution_model": "sync (main isolate FFI)",
+        "status": "unsupported",
+        "primary_stats_ms": {
+          "count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "median": 0.0,
+          "q1": 0.0,
+          "q3": 0.0,
+          "iqr": 0.0,
+          "stddev": 0.0,
+          "cv_percent": 0.0
+        },
+        "elapsed_stats_ms": {
+          "count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "median": 0.0,
+          "q1": 0.0,
+          "q3": 0.0,
+          "iqr": 0.0,
+          "stddev": 0.0,
+          "cv_percent": 0.0
+        },
+        "peak_rss_mb": {
+          "count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "median": 0.0,
+          "q1": 0.0,
+          "q3": 0.0,
+          "iqr": 0.0,
+          "stddev": 0.0,
+          "cv_percent": 0.0
+        },
+        "samples_ms": [],
+        "unsupported_reason": "sqlite3 does not provide native reactive streams"
+      },
+      {
+        "adapter_id": "sqflite_ffi",
+        "display_name": "sqflite_common_ffi",
+        "execution_model": "async (single worker isolate)",
+        "status": "unsupported",
+        "primary_stats_ms": {
+          "count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "median": 0.0,
+          "q1": 0.0,
+          "q3": 0.0,
+          "iqr": 0.0,
+          "stddev": 0.0,
+          "cv_percent": 0.0
+        },
+        "elapsed_stats_ms": {
+          "count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "median": 0.0,
+          "q1": 0.0,
+          "q3": 0.0,
+          "iqr": 0.0,
+          "stddev": 0.0,
+          "cv_percent": 0.0
+        },
+        "peak_rss_mb": {
+          "count": 0,
+          "min": 0.0,
+          "max": 0.0,
+          "mean": 0.0,
+          "median": 0.0,
+          "q1": 0.0,
+          "q3": 0.0,
+          "iqr": 0.0,
+          "stddev": 0.0,
+          "cv_percent": 0.0
+        },
+        "samples_ms": [],
+        "unsupported_reason": "sqflite_common_ffi does not provide native reactive streams"
+      },
+      {
+        "adapter_id": "drift",
+        "display_name": "drift",
+        "execution_model": "async (background isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 30.95,
+          "max": 37.643,
+          "mean": 34.155,
+          "median": 34.627,
+          "q1": 31.662,
+          "q3": 35.893,
+          "iqr": 4.231000000000002,
+          "stddev": 2.823855785977748,
+          "cv_percent": 8.267766903755666
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 30.95,
+          "max": 37.643,
+          "mean": 34.155,
+          "median": 34.627,
+          "q1": 31.662,
+          "q3": 35.893,
+          "iqr": 4.231000000000002,
+          "stddev": 2.823855785977748,
+          "cv_percent": 8.267766903755666
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 27.625,
+          "max": 27.734375,
+          "mean": 27.665625,
+          "median": 27.65625,
+          "q1": 27.65625,
+          "q3": 27.65625,
+          "iqr": 0.0,
+          "stddev": 0.040745015032516554,
+          "cv_percent": 0.14727668372760983
+        },
+        "samples_ms": [
+          37.643,
+          34.627,
+          30.95,
+          31.662,
+          35.893
+        ]
+      },
+      {
+        "adapter_id": "sqlite_async",
+        "display_name": "sqlite_async",
+        "execution_model": "async (Dart isolate pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 33.639,
+          "max": 44.529,
+          "mean": 38.9548,
+          "median": 38.899,
+          "q1": 38.544,
+          "q3": 39.163,
+          "iqr": 0.6189999999999998,
+          "stddev": 3.8582590892784796,
+          "cv_percent": 9.904451028572806
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 33.639,
+          "max": 44.529,
+          "mean": 38.9548,
+          "median": 38.899,
+          "q1": 38.544,
+          "q3": 39.163,
+          "iqr": 0.6189999999999998,
+          "stddev": 3.8582590892784796,
+          "cv_percent": 9.904451028572806
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 29.109375,
+          "max": 29.96875,
+          "mean": 29.553125,
+          "median": 29.5625,
+          "q1": 29.515625,
+          "q3": 29.609375,
+          "iqr": 0.09375,
+          "stddev": 0.30590701456896996,
+          "cv_percent": 1.0351088575877168
+        },
+        "samples_ms": [
+          38.544,
+          38.899,
+          33.639,
+          44.529,
+          39.163
+        ]
+      },
+      {
+        "adapter_id": "resqlite",
+        "display_name": "resqlite",
+        "execution_model": "async (native worker pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 15.96,
+          "max": 20.33,
+          "mean": 18.3948,
+          "median": 19.378,
+          "q1": 16.693,
+          "q3": 19.613,
+          "iqr": 2.919999999999998,
+          "stddev": 1.937786546552534,
+          "cv_percent": 10.53442574288676
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 15.96,
+          "max": 20.33,
+          "mean": 18.3948,
+          "median": 19.378,
+          "q1": 16.693,
+          "q3": 19.613,
+          "iqr": 2.919999999999998,
+          "stddev": 1.937786546552534,
+          "cv_percent": 10.53442574288676
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 31.046875,
+          "max": 31.640625,
+          "mean": 31.3375,
+          "median": 31.3125,
+          "q1": 31.140625,
+          "q3": 31.546875,
+          "iqr": 0.40625,
+          "stddev": 0.25474021693678445,
+          "cv_percent": 0.8128925949319009
+        },
+        "samples_ms": [
+          19.378,
+          20.33,
+          16.693,
+          15.96,
+          19.613
+        ]
+      }
+    ],
+    "ui_jank_heavy_scan": [
+      {
+        "adapter_id": "sqlite3",
+        "display_name": "sqlite3",
+        "execution_model": "sync (main isolate FFI)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 14.521,
+          "max": 15.893999999999998,
+          "mean": 15.110800000000001,
+          "median": 15.175999999999998,
+          "q1": 14.672,
+          "q3": 15.291,
+          "iqr": 0.6189999999999998,
+          "stddev": 0.5455581545536634,
+          "cv_percent": 3.610385648368474
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 74.676,
+          "max": 77.575,
+          "mean": 76.042,
+          "median": 76.067,
+          "q1": 75.097,
+          "q3": 76.795,
+          "iqr": 1.6980000000000075,
+          "stddev": 1.1912917358900816,
+          "cv_percent": 1.5666233606297593
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 93.78125,
+          "max": 93.859375,
+          "mean": 93.828125,
+          "median": 93.84375,
+          "q1": 93.8125,
+          "q3": 93.84375,
+          "iqr": 0.03125,
+          "stddev": 0.03125,
+          "cv_percent": 0.03330557868442965
+        },
+        "samples_ms": [
+          15.291,
+          14.672,
+          15.175999999999998,
+          15.893999999999998,
+          14.521
+        ]
+      },
+      {
+        "adapter_id": "sqflite_ffi",
+        "display_name": "sqflite_common_ffi",
+        "execution_model": "async (single worker isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 6.853,
+          "max": 8.924,
+          "mean": 8.0998,
+          "median": 7.9879999999999995,
+          "q1": 7.933,
+          "q3": 8.801,
+          "iqr": 0.8680000000000003,
+          "stddev": 0.8315375517678081,
+          "cv_percent": 10.266149186002222
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 100.992,
+          "max": 116.365,
+          "mean": 108.01379999999999,
+          "median": 107.212,
+          "q1": 106.648,
+          "q3": 108.852,
+          "iqr": 2.2040000000000077,
+          "stddev": 5.5285415979261625,
+          "cv_percent": 5.118365984648409
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 104.53125,
+          "max": 104.9375,
+          "mean": 104.834375,
+          "median": 104.90625,
+          "q1": 104.890625,
+          "q3": 104.90625,
+          "iqr": 0.015625,
+          "stddev": 0.1703053324179839,
+          "cv_percent": 0.16245180306362672
+        },
+        "samples_ms": [
+          7.9879999999999995,
+          8.801,
+          7.933,
+          8.924,
+          6.853
+        ]
+      },
+      {
+        "adapter_id": "drift",
+        "display_name": "drift",
+        "execution_model": "async (background isolate)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 12.104,
+          "max": 20.508,
+          "mean": 14.5682,
+          "median": 13.466999999999999,
+          "q1": 13.193999999999999,
+          "q3": 13.568000000000001,
+          "iqr": 0.37400000000000233,
+          "stddev": 3.3710151586725323,
+          "cv_percent": 23.139544752766522
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 110.883,
+          "max": 154.561,
+          "mean": 127.67259999999999,
+          "median": 119.719,
+          "q1": 118.339,
+          "q3": 134.861,
+          "iqr": 16.52199999999999,
+          "stddev": 17.370417807295258,
+          "cv_percent": 13.605439074081094
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 100.859375,
+          "max": 102.453125,
+          "mean": 101.253125,
+          "median": 100.984375,
+          "q1": 100.96875,
+          "q3": 101.0,
+          "iqr": 0.03125,
+          "stddev": 0.6730911957621345,
+          "cv_percent": 0.6647609106011637
+        },
+        "samples_ms": [
+          12.104,
+          13.193999999999999,
+          13.568000000000001,
+          13.466999999999999,
+          20.508
+        ]
+      },
+      {
+        "adapter_id": "sqlite_async",
+        "display_name": "sqlite_async",
+        "execution_model": "async (Dart isolate pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 6.643000000000001,
+          "max": 11.789,
+          "mean": 9.2348,
+          "median": 9.245,
+          "q1": 7.994999999999999,
+          "q3": 10.502,
+          "iqr": 2.5070000000000014,
+          "stddev": 2.0238804806608517,
+          "cv_percent": 21.915801973630742
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 94.382,
+          "max": 108.926,
+          "mean": 102.0286,
+          "median": 102.151,
+          "q1": 97.717,
+          "q3": 106.967,
+          "iqr": 9.25,
+          "stddev": 6.104041472663828,
+          "cv_percent": 5.982676889287736
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 90.25,
+          "max": 102.09375,
+          "mean": 98.865625,
+          "median": 100.71875,
+          "q1": 100.546875,
+          "q3": 100.71875,
+          "iqr": 0.171875,
+          "stddev": 4.8565556531867315,
+          "cv_percent": 4.912279321742751
+        },
+        "samples_ms": [
+          10.502,
+          6.643000000000001,
+          11.789,
+          7.994999999999999,
+          9.245
+        ]
+      },
+      {
+        "adapter_id": "resqlite",
+        "display_name": "resqlite",
+        "execution_model": "async (native worker pool)",
+        "status": "ok",
+        "primary_stats_ms": {
+          "count": 5,
+          "min": 2.261,
+          "max": 2.508,
+          "mean": 2.3612,
+          "median": 2.325,
+          "q1": 2.2889999999999997,
+          "q3": 2.423,
+          "iqr": 0.13400000000000034,
+          "stddev": 0.10238749923696741,
+          "cv_percent": 4.336248485387404
+        },
+        "elapsed_stats_ms": {
+          "count": 5,
+          "min": 19.436,
+          "max": 19.989,
+          "mean": 19.7588,
+          "median": 19.878,
+          "q1": 19.576,
+          "q3": 19.915,
+          "iqr": 0.33899999999999864,
+          "stddev": 0.23938191243283188,
+          "cv_percent": 1.2115204993867636
+        },
+        "peak_rss_mb": {
+          "count": 5,
+          "min": 47.0,
+          "max": 47.59375,
+          "mean": 47.4375,
+          "median": 47.5625,
+          "q1": 47.46875,
+          "q3": 47.5625,
+          "iqr": 0.09375,
+          "stddev": 0.24902152266420668,
+          "cv_percent": 0.5249465563408837
+        },
+        "samples_ms": [
+          2.423,
+          2.508,
+          2.261,
+          2.325,
+          2.2889999999999997
+        ]
+      }
+    ]
+  }
+}

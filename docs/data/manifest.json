@@ -1,0 +1,16 @@
+{
+  "generated_at": "2026-12-09T00:07:03.679956Z",
+  "default_dataset": "results",
+  "datasets": [
+    {
+      "id": "results",
+      "file": "data/results.json",
+      "label": "Apple M1 Pro · macOS (10 cores, 5× AOT)",
+      "cpu": "Apple M1 Pro",
+      "os": "macos",
+      "cores": 10,
+      "repeats": 5,
+      "generated_at": "2026-12-08T21:54:38.382977Z"
+    }
+  ]
+}

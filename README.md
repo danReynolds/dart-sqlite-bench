@@ -3,6 +3,8 @@
 A neutral, reproducible AOT benchmark suite comparing SQLite packages across
 the Dart & Flutter ecosystem — inspired by [`go-sqlite-bench`](https://github.com/cvilsmeier/sqinn-go).
 
+**Interactive Benchmark Explorer:** https://danreynolds.github.io/dart-sqlite-bench/
+
 ## Libraries Benchmarked
 
 | Library | Execution Model | Reactive Streams | Adapter |
@@ -26,8 +28,9 @@ the Dart & Flutter ecosystem — inspired by [`go-sqlite-bench`](https://github.
 ![dart-sqlite-bench summary chart](results/summary.svg)
 
 Full hardware details, PRAGMA verification table, IQR/CV%, and peak RSS per
-workload are in [results/results.md](results/results.md) and
-[results/results.json](results/results.json).
+workload are in [results/results.md](results/results.md),
+[results/results.json](results/results.json), and the interactive
+[GitHub Pages explorer](https://danreynolds.github.io/dart-sqlite-bench/).
 
 ## Quick Start
 
@@ -49,6 +52,9 @@ dart run bin/bench.dart --adapters=sqlite3,drift,resqlite \
 
 # Compare against a previous JSON baseline (median delta + tie-corrected Mann-Whitney U)
 dart run bin/bench.dart --repeats=5 --compare-to=results/results.json
+
+# Sync results/*.json into the static GitHub Pages site (docs/data/)
+dart run tool/build_site_data.dart
 ```
 
 ## Opt-In Profiling (`tracelite`)
